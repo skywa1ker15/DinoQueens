@@ -1,0 +1,70 @@
+PASS  how-to modal closes with its button
+PASS  no modal left on home
+PASS  PLAY button opens the game
+PASS  level 1 board is ready
+PASS  single tap marks an X
+PASS  second slow tap clears the X
+PASS  dragging marks a whole row (5/5)
+PASS  dragging again erases the marks
+PASS  double-tap places a correct dino
+PASS  auto-X marks row, column, region and neighbours (10 tiles)
+PASS  double-tap on a ruled-out tile is refused without losing a heart
+PASS  wrong guess costs one heart and places nothing
+PASS  back button opens the pause menu
+PASS  timer stops while paused
+PASS  resume closes the pause menu
+PASS  win modal appears after the last dino
+PASS  level 1 saved with 2 stars and level 2 unlocked
+PASS  combo counter tracked the placement run (best x4)
+PASS  win pays coins (138) and XP (55)
+PASS  win counts toward the treasure chest
+PASS  Next Level opens level 2
+PASS  daily gift pops up on returning home
+PASS  Claim button pressed
+PASS  day-1 gift pays 30 coins once
+PASS  in-progress level is restored after leaving
+PASS  hint button pressed
+PASS  hint places a dino and uses one hint
+PASS  hinted level is capped at 2 stars
+PASS  XP from two wins reaches player level 2
+PASS  session win streak counts 2 wins
+PASS  hint button pressed with no hints left
+PASS  a hint can be bought for 40 coins
+PASS  three wrong guesses end the level
+PASS  Continue button pressed
+PASS  Continue costs coins, restores 1 heart and keeps the board
+PASS  Continue is offered only once per attempt
+PASS  failing resets the session win streak
+PASS  Try Again restarts the level
+PASS  restart gives a clean board and 3 hearts
+PASS  all 150 shipped levels load with exactly one solution
+PASS  level 130 is a 9x9 board
+PASS  daily button opens the daily puzzle
+PASS  daily puzzle generated on device in 0.0s
+PASS  daily puzzle is deterministic for today's date
+PASS  daily solve recorded, streak = 1
+PASS  share button pressed
+PASS  share card image rendered
+PASS  Home returns to the home screen
+PASS  missions card opens the missions dialog
+PASS  missions dialog is shown
+PASS  claiming a finished mission pays coins
+PASS  missions dialog closes back to home
+PASS  levels screen opens
+PASS  dino collection opens
+PASS  a settings toggle responds
+PASS  sound toggle persisted OFF
+PASS  privacy policy opens in-app
+PASS  solving on consecutive days extends the streak
+PASS  a missed streak shows as 0
+PASS  a streak shield covers one missed day
+PASS  next-day gift advances the 7-day track and cannot be claimed twice
+PASS  skipping days keeps the gift track position
+PASS  three distinct daily missions are dealt
+PASS  an unfinished mission cannot be claimed
+PASS  finishing all three missions opens one bonus chest
+PASS  every 5th solve opens a treasure chest
+PASS  levelling up pays a hint and coins
+PASS  coins cannot go negative
+PASS  save file round-trips
+RESULT: 0 failure(s)

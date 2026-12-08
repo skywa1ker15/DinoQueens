@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dijlmkm85y3ej"
-path="res://.godot/imported/pt1.png-152f3c6b497c60942b621f5decd317f8.ctex"
+uid="uid://cw710egfwuwr"
+path="res://.godot/imported/bolt.svg-442dc6ea372bae20cc1bc17a6862e11a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/playtest/pt1.png"
-dest_files=["res://.godot/imported/pt1.png-152f3c6b497c60942b621f5decd317f8.ctex"]
+source_file="res://assets/ui/bolt.svg"
+dest_files=["res://.godot/imported/bolt.svg-442dc6ea372bae20cc1bc17a6862e11a.ctex"]
 
 [params]
 
@@ -38,3 +38,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
+svg/scale=1.0
+editor/scale_with_editor_scale=false
+editor/convert_colors_with_editor_theme=false

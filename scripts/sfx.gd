@@ -1,7 +1,7 @@
 extends Node
 ## Sound effects, music and haptics.
 
-const NAMES := ["plop", "click", "erase", "thud", "tap", "star", "win", "fail", "unlock"]
+const NAMES := ["plop", "click", "erase", "thud", "tap", "star", "win", "fail", "unlock", "coin", "pop", "whoosh", "chest", "levelup"]
 var _streams := {}
 var _players: Array = []
 var _next := 0

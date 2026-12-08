@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c1k4xq1cayurk"
-path="res://.godot/imported/pt2.png-e0eb6591bceeb8299ab17462002667e7.ctex"
+uid="uid://cnfgfm6117iio"
+path="res://.godot/imported/jungle_blur.jpg-d051e07328d08ab765d5a19d27383719.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/playtest/pt2.png"
-dest_files=["res://.godot/imported/pt2.png-e0eb6591bceeb8299ab17462002667e7.ctex"]
+source_file="res://assets/bg/jungle_blur.jpg"
+dest_files=["res://.godot/imported/jungle_blur.jpg-d051e07328d08ab765d5a19d27383719.ctex"]
 
 [params]
 

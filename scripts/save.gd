@@ -18,6 +18,22 @@ const DINOS := [
 	{"id": "winter", "name": "Frosty Rex", "kind": "streak", "need": 14},
 ]
 
+const LOGIN_REWARDS := [{"coins": 30}, {"coins": 40}, {"coins": 50, "hints": 1}, {"coins": 60}, {"coins": 80},
+	{"coins": 100, "hints": 1}, {"coins": 200, "shield": 1}]
+const MISSION_POOL := [
+	{"id": "solve", "text": "Solve %d puzzles", "goal": 3, "coins": 40},
+	{"id": "dinos", "text": "Place %d dinos", "goal": 25, "coins": 30},
+	{"id": "perfect", "text": "Finish %d puzzles with no mistakes", "goal": 2, "coins": 50},
+	{"id": "daily", "text": "Solve the Daily Puzzle", "goal": 1, "coins": 50},
+	{"id": "stars", "text": "Earn %d stars", "goal": 6, "coins": 40},
+	{"id": "minutes", "text": "Play for %d minutes", "goal": 10, "coins": 50},
+	{"id": "combo", "text": "Reach a x%d combo", "goal": 5, "coins": 30},
+]
+const TITLES := ["Hatchling", "Egg Hunter", "Trail Finder", "Fern Scout", "Dino Wrangler", "Fossil Sage", "Jungle Royal", "Dino Queen"]
+const CHEST_EVERY := 5
+const HINT_PRICE := 40
+const CONTINUE_PRICE := 60
+
 var data: Dictionary = {}
 
 func _defaults() -> Dictionary:
@@ -27,6 +43,7 @@ func _defaults() -> Dictionary:
 		"skin": "mix", "streak": 0, "best_streak": 0, "last_daily": 0, "daily_time": 0,
 		"dailies": 0, "freezes": 0, "rate_asked": false, "seen_howto": false,
 		"progress": {}, "known": ["trex"], "daily_cache": {},
+		"coins": 100, "xp": 0, "login_day": 0, "login_idx": 0, "missions": {}, "chest_prog": 0, "solved": 0,
 	}
 
 func _ready() -> void:
@@ -198,3 +215,139 @@ func team() -> Array:
 	if skin != "mix" and ids.has(skin):
 		return [skin]
 	return ids
+
+# ----------------------------------------------------------------- rewards
+
+func add_coins(amount: int) -> void:
+	data["coins"] = maxi(0, geti("coins") + amount)
+
+func spend(amount: int) -> bool:
+	if geti("coins") < amount:
+		return false
+	data["coins"] = geti("coins") - amount
+	flush()
+	return true
+
+## Applies a reward dictionary such as {"coins": 50, "hints": 1, "shield": 1}.
+func grant(reward: Dictionary) -> void:
+	add_coins(int(reward.get("coins", 0)))
+	data["hints"] = geti("hints") + int(reward.get("hints", 0))
+	data["freezes"] = mini(2, geti("freezes") + int(reward.get("shield", 0)))
+	flush()
+
+func describe(reward: Dictionary) -> String:
+	var parts: Array = []
+	if int(reward.get("coins", 0)) > 0: parts.append("+%d coins" % reward["coins"])
+	if int(reward.get("hints", 0)) > 0: parts.append("+%d hint" % reward["hints"])
+	if int(reward.get("shield", 0)) > 0: parts.append("+1 Streak Shield")
+	return ", ".join(parts)
+
+func _xp_need(lv: int) -> int:
+	return 60 + 40 * lv
+
+## Returns [level, xp into this level, xp needed for the next level].
+func level_info() -> Array:
+	var lv := 1
+	var xp := geti("xp")
+	while xp >= _xp_need(lv):
+		xp -= _xp_need(lv)
+		lv += 1
+	return [lv, xp, _xp_need(lv)]
+
+func title() -> String:
+	return TITLES[mini(TITLES.size() - 1, (int(level_info()[0]) - 1) / 2)]
+
+## Adds XP; each level gained pays 50 coins and a hint. Returns levels gained.
+func add_xp(amount: int) -> int:
+	var before: int = level_info()[0]
+	data["xp"] = geti("xp") + amount
+	var gained: int = int(level_info()[0]) - before
+	if gained > 0:
+		grant({"coins": 50 * gained, "hints": gained})
+	return gained
+
+func login_available() -> bool:
+	return geti("login_day") != day_num()
+
+## Claims today's gift. Missing a day never resets the 7-day track.
+func claim_login() -> Dictionary:
+	if not login_available():
+		return {}
+	var reward: Dictionary = LOGIN_REWARDS[geti("login_idx") % LOGIN_REWARDS.size()]
+	data["login_day"] = day_num()
+	data["login_idx"] = (geti("login_idx") + 1) % LOGIN_REWARDS.size()
+	grant(reward)
+	return reward
+
+## Today's three missions, picked from the pool by date.
+func missions() -> Array:
+	var m: Dictionary = data["missions"]
+	if int(m.get("date", 0)) != today() or not (m.get("list") is Array):
+		var pool: Array = MISSION_POOL.duplicate()
+		var rng = load("res://scripts/rng.gd").new(today())
+		rng.shuffle(pool)
+		var list: Array = []
+		for i in 3:
+			list.append({"id": pool[i]["id"], "goal": pool[i]["goal"], "coins": pool[i]["coins"], "prog": 0.0, "claimed": false})
+		data["missions"] = {"date": today(), "list": list, "bonus": false}
+	return data["missions"]["list"]
+
+func mission_text(m: Dictionary) -> String:
+	for p in MISSION_POOL:
+		if p["id"] == m["id"]:
+			return str(p["text"]).replace("%d", str(int(m["goal"])))
+	return ""
+
+func mission_event(id: String, amount: float, is_max: bool = false) -> void:
+	for m in missions():
+		if m["id"] == id and not m["claimed"]:
+			m["prog"] = maxf(float(m["prog"]), amount) if is_max else float(m["prog"]) + amount
+
+func missions_claimable() -> int:
+	var c := 0
+	for m in missions():
+		if not m["claimed"] and float(m["prog"]) >= float(m["goal"]):
+			c += 1
+	return c
+
+func missions_done() -> int:
+	var c := 0
+	for m in missions():
+		if m["claimed"]:
+			c += 1
+	return c
+
+## Claims mission `i`. Finishing all three also opens a chest ("chest" key).
+func claim_mission(i: int) -> Dictionary:
+	var list := missions()
+	if i < 0 or i >= list.size():
+		return {}
+	var m: Dictionary = list[i]
+	if m["claimed"] or float(m["prog"]) < float(m["goal"]):
+		return {}
+	m["claimed"] = true
+	var out := {"coins": int(m["coins"])}
+	grant(out)
+	add_xp(15)
+	if missions_done() == list.size() and not data["missions"]["bonus"]:
+		data["missions"]["bonus"] = true
+		out["chest"] = open_chest()
+	flush()
+	return out
+
+func open_chest() -> Dictionary:
+	var reward := {"coins": 80 + (randi() % 8) * 10, "hints": 1}
+	if randi() % 5 == 0 and geti("freezes") < 2:
+		reward["shield"] = 1
+	grant(reward)
+	return reward
+
+## Counts a solved puzzle towards the treasure chest. Returns the chest reward when it opens.
+func add_solve() -> Dictionary:
+	data["solved"] = geti("solved") + 1
+	data["chest_prog"] = geti("chest_prog") + 1
+	if geti("chest_prog") >= CHEST_EVERY:
+		data["chest_prog"] = 0
+		return open_chest()
+	flush()
+	return {}

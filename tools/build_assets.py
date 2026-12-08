@@ -74,6 +74,10 @@ def portrait(src, x0, w, name):
 jungle = portrait("bg_jungle.jpg", 560, 484, "jungle.jpg")
 sky = portrait("bg_sky.jpg", 224, 576, "sky.jpg")
 
+# blurred copies used as the frosted-glass backdrop
+for nm, im in (("jungle", jungle), ("sky", sky)):
+    im.resize((360, 640), Image.LANCZOS).filter(ImageFilter.GaussianBlur(9)).save(os.path.join(OUT, "bg", nm + "_blur.jpg"), quality=85)
+
 # ---- launcher / store icons ----
 def icon_bg(size):
     y = np.linspace(0, 1, size)[:, None]; x = np.linspace(0, 1, size)[None, :]

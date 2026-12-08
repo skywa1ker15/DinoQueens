@@ -2,6 +2,7 @@ extends Control
 ## App shell: background, screen switching, modals, toasts and the back button.
 
 const UI = preload("res://scripts/ui.gd")
+const FX = preload("res://scripts/fx.gd")
 const SCREENS := {
 	"home": preload("res://scripts/home.gd"),
 	"levels": preload("res://scripts/levels.gd"),
@@ -20,12 +21,15 @@ var _modal_layer: Control
 var _modals: Array = []
 var _toast: PanelContainer = null
 var _bgs := {}
+var _motes: CPUParticles2D
+var _bg_name: String = "jungle"
 
 func _ready() -> void:
 	theme = Theme.new()
 	theme.default_font = UI.font()
 	theme.default_font_size = 44
-	_bgs = {"jungle": load("res://assets/bg/jungle.jpg"), "sky": load("res://assets/bg/sky.jpg")}
+	_bgs = {"jungle": load("res://assets/bg/jungle.jpg"), "sky": load("res://assets/bg/sky.jpg"),
+		"jungle_blur": load("res://assets/bg/jungle_blur.jpg"), "sky_blur": load("res://assets/bg/sky_blur.jpg")}
 	_bg = TextureRect.new()
 	_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -37,6 +41,24 @@ func _ready() -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
+	_motes = CPUParticles2D.new()   # slow drifting light motes behind the UI
+	_motes.texture = UI.dot()
+	_motes.amount = 22
+	_motes.lifetime = 9.0
+	_motes.preprocess = 9.0
+	_motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	_motes.direction = Vector2(0.3, -1)
+	_motes.spread = 25.0
+	_motes.gravity = Vector2.ZERO
+	_motes.initial_velocity_min = 18.0
+	_motes.initial_velocity_max = 46.0
+	_motes.scale_amount_min = 0.25
+	_motes.scale_amount_max = 0.8
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.25, 0.75, 1.0])
+	fade.colors = PackedColorArray([Color(1, 1, 0.8, 0), Color(1, 1, 0.8, 0.5), Color(1, 1, 0.8, 0.5), Color(1, 1, 0.8, 0)])
+	_motes.color_ramp = fade
+	add_child(_motes)
 	_holder = MarginContainer.new()
 	_holder.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_holder)
@@ -69,10 +91,22 @@ func _apply_safe_area() -> void:
 			var k := get_viewport_rect().size.y / float(win.y)
 			top += int(maxf(0.0, safe.position.y) * k)
 			bottom += int(maxf(0.0, win.y - safe.end.y) * k)
+	var view := get_viewport_rect().size
+	_motes.position = view * 0.5
+	_motes.emission_rect_extents = view * 0.5
+	_sync_backdrop()
 	_holder.add_theme_constant_override("margin_left", 28)
 	_holder.add_theme_constant_override("margin_right", 28)
 	_holder.add_theme_constant_override("margin_top", top)
 	_holder.add_theme_constant_override("margin_bottom", bottom)
+
+func _sync_backdrop() -> void:
+	var tex: Texture2D = _bgs[_bg_name]
+	var view := get_viewport_rect().size
+	var ta := float(tex.get_width()) / float(tex.get_height())
+	var va := view.x / maxf(view.y, 1.0)
+	var cover := Vector2(va / ta, 1.0) if va < ta else Vector2(1.0, ta / va)
+	UI.set_backdrop(_bgs[_bg_name + "_blur"], cover)
 
 func go(target: String, args: Dictionary = {}) -> void:
 	close_all_modals()
@@ -81,10 +115,18 @@ func go(target: String, args: Dictionary = {}) -> void:
 	screen.app = self
 	screen.args = args
 	screen_name = target
-	_bg.texture = _bgs["sky"] if (target == "game" and args.get("mode", "") == "daily") else _bgs["jungle"]
+	_bg_name = "sky" if (target == "game" and args.get("mode", "") == "daily") else "jungle"
+	_bg.texture = _bgs[_bg_name]
+	if old != null:
+		Sfx.play("whoosh", 1.0)
+	_sync_backdrop()
 	_holder.add_child(screen)
 	screen.modulate.a = 0.0
-	create_tween().tween_property(screen, "modulate:a", 1.0, 0.18)
+	screen.pivot_offset = get_viewport_rect().size * 0.5
+	screen.scale = Vector2(0.96, 0.96)
+	var tw := create_tween().set_parallel()
+	tw.tween_property(screen, "modulate:a", 1.0, 0.2)
+	tw.tween_property(screen, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if old != null:
 		old.queue_free()
 
@@ -95,18 +137,16 @@ func show_modal(content: Control, on_back: Callable = Callable()) -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color = Color(0.03, 0.02, 0.1, 0.74)
+	dim.color = Color(UI.KEY, 0.88)
+	dim.material = UI.glass("dim")
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(dim)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(center)
 	var card := PanelContainer.new()
-	var sb := UI.box(UI.CARD, 52)
-	sb.set_border_width_all(6)
-	sb.border_color = Color("6a58c9")
-	sb.set_content_margin_all(48)
-	card.add_theme_stylebox_override("panel", sb)
+	card.add_theme_stylebox_override("panel", UI.glass_box(56, 48))
+	card.material = UI.glass("card")
 	card.custom_minimum_size.x = 880
 	card.add_child(content)
 	center.add_child(card)
@@ -136,7 +176,7 @@ func has_modal() -> bool:
 func toast(text: String) -> void:
 	if _toast != null and is_instance_valid(_toast):
 		_toast.queue_free()
-	_toast = UI.panel(Color(0.05, 0.04, 0.14, 0.94), 36, 26)
+	_toast = UI.panel(UI.PANEL, 36, 26, "card")
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast.add_child(UI.wrap_label(text, 40, 760))
 	add_child(_toast)
@@ -231,6 +271,107 @@ func ask_rating() -> void:
 	later.pressed.connect(close_modal)
 	v.add_child(later)
 	show_modal(v)
+
+# -------------------------------------------------------------------- rewards
+
+func _refresh_home() -> void:
+	if screen_name == "home":
+		go("home")
+	else:
+		close_modal()
+
+func _celebrate(reward: Dictionary) -> void:
+	Sfx.play("coin")
+	Sfx.buzz(30)
+	var c := get_viewport_rect().size * 0.5
+	FX.burst(self, c, [UI.GOLD, Color("fff2b0")], 26, 900.0, UI.tex("coin"), 0.5)
+	FX.float_text(self, c - Vector2(0, 120), Save.describe(reward), UI.GOLD, 60)
+
+## Seven-day gift track. Missing a day never resets it.
+func show_login() -> void:
+	var v := UI.vbox(22)
+	v.add_child(_modal_title("Daily Gift"))
+	var avail: bool = Save.login_available()
+	var idx: int = Save.geti("login_idx")
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	for i in Save.LOGIN_REWARDS.size():
+		var r: Dictionary = Save.LOGIN_REWARDS[i]
+		var today_tile: bool = avail and i == idx
+		var got: bool = i < idx
+		var tile := UI.panel(UI.GOLD.darkened(0.1) if today_tile else Color(1, 1, 1, 0.1 if got else 0.18), 28, 12)
+		tile.custom_minimum_size = Vector2(180, 200)
+		var tv := UI.vbox(4)
+		tv.alignment = BoxContainer.ALIGNMENT_CENTER
+		tv.add_child(UI.label("Day %d" % (i + 1), 32, UI.INK if today_tile else UI.CREAM))
+		tv.add_child(UI.image(UI.tex("check" if got else ("chest" if i == 6 else "coin")), 76))
+		var extra := "+hint" if r.has("hints") else ("+shield" if r.has("shield") else "")
+		tv.add_child(UI.label("%d %s" % [r["coins"], extra], 30, UI.INK if today_tile else Color.WHITE))
+		tile.add_child(tv)
+		grid.add_child(tile)
+	var center := CenterContainer.new()
+	center.add_child(grid)
+	v.add_child(center)
+	if avail:
+		var claim := UI.button("Claim", UI.GREEN, 60, UI.tex("gift"))
+		claim.custom_minimum_size.y = 160
+		claim.pressed.connect(func() -> void:
+			var reward: Dictionary = Save.claim_login()
+			_refresh_home()
+			_celebrate(reward))
+		v.add_child(claim)
+	else:
+		v.add_child(UI.wrap_label("Come back tomorrow for your next gift!", 42, 760, UI.CREAM))
+		var ok := UI.glass_button("Close", UI.PURPLE, 50)
+		ok.pressed.connect(close_modal)
+		v.add_child(ok)
+	show_modal(v)
+
+func show_missions() -> void:
+	var v := UI.vbox(20)
+	v.add_child(_modal_title("Daily Missions"))
+	var list: Array = Save.missions()
+	for i in list.size():
+		var m: Dictionary = list[i]
+		var row := UI.panel(Color(1, 1, 1, 0.12), 30, 20)
+		var h := UI.hbox(16)
+		var col := UI.vbox(8)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var t := UI.wrap_label(Save.mission_text(m), 38, 420)
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		col.add_child(t)
+		col.add_child(UI.bar(float(m["prog"]), float(m["goal"]), UI.GREEN))
+		h.add_child(col)
+		var ready: bool = float(m["prog"]) >= float(m["goal"])
+		if m["claimed"]:
+			h.add_child(UI.image(UI.tex("check"), 80))
+		else:
+			var b := UI.button("%d" % m["coins"], UI.GREEN if ready else UI.SLATE, 44, UI.tex("coin"))
+			b.name = "Claim%d" % i
+			b.disabled = not ready
+			b.custom_minimum_size = Vector2(230, 120)
+			b.pressed.connect(func() -> void:
+				var reward: Dictionary = Save.claim_mission(i)
+				close_modal()
+				show_missions()
+				_celebrate(reward)
+				if reward.has("chest"):
+					Sfx.play("chest")
+					toast("All missions done! Chest: %s" % Save.describe(reward["chest"])))
+			h.add_child(b)
+		row.add_child(h)
+		v.add_child(row)
+	var bonus := UI.hbox(14)
+	bonus.add_child(UI.image(UI.tex("chest"), 70))
+	bonus.add_child(UI.label("Finish all 3 for a Treasure Chest", 36, UI.CREAM))
+	v.add_child(bonus)
+	v.add_child(UI.label("New missions every day", 30, Color(1, 1, 1, 0.7)))
+	var ok := UI.glass_button("Close", UI.PURPLE, 50)
+	ok.pressed.connect(_refresh_home)
+	v.add_child(ok)
+	show_modal(v, _refresh_home)
 
 # ----------------------------------------------------------------------- back
 

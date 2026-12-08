@@ -332,9 +332,22 @@ func set_state(state: Dictionary) -> bool:
 func _animate(ms: int) -> void:
 	_anim_until = maxi(_anim_until, Time.get_ticks_msec() + ms)
 
+func cell_center_global(cell: int) -> Vector2:
+	return global_position + cell_rect(cell).get_center()
+
+var _idle_at: int = 0
+
 func _process(_delta: float) -> void:
-	if Time.get_ticks_msec() < _anim_until + 50:
+	var now := Time.get_ticks_msec()
+	if now < _anim_until + 50:
 		queue_redraw()
+	# every few seconds one placed dino gives a little wiggle so the board feels alive
+	if interactive and now > _idle_at and not _sprites.is_empty():
+		_idle_at = now + 2200 + randi() % 2000
+		var s: TextureRect = _sprites.values()[randi() % _sprites.size()]
+		var tw := create_tween()
+		for a in [-0.16, 0.14, -0.08, 0.0]:
+			tw.tween_property(s, "rotation", a, 0.09)
 
 func _style(color: Color, radius: float) -> StyleBoxFlat:
 	var key := "%s/%d" % [color.to_html(), int(radius)]

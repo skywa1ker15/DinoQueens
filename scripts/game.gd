@@ -6,6 +6,15 @@ const Puzzle = preload("res://scripts/puzzle.gd")
 const Board = preload("res://scripts/board.gd")
 const Share = preload("res://scripts/share.gd")
 const Rng = preload("res://scripts/rng.gd")
+const FX = preload("res://scripts/fx.gd")
+const Buddy = preload("res://scripts/buddy.gd")
+
+const CALLOUTS := ["NICE!", "GREAT!", "SUPER!", "RAWR-SOME!", "DINO-MITE!"]
+const CHEERS := ["Nice one!", "Roar!", "Keep going!", "So smart!", "Yes!"]
+const OOPS := ["Oops!", "Not there!", "Careful!"]
+
+## Wins in a row since the app was opened; each one adds 10% coins (max +50%).
+static var session_wins: int = 0
 
 const COACH := {
 	1: "Double-tap a tile to place a dino.\nTap once to mark a tile with an X.",
@@ -27,6 +36,15 @@ var elapsed: float = 0.0
 var playing: bool = false
 var finished: bool = false
 var hint_used: bool = false
+var combo: int = 0
+var max_combo: int = 0
+var continued: bool = false
+
+var _buddy = null
+var _buddy_slot: Control
+var _coin_label: Label
+var _combo_label: Label
+var _minute_acc: float = 0.0
 
 var _thread: Thread = null
 var _hearts_row: HBoxContainer
@@ -54,9 +72,10 @@ func _build() -> void:
 	pause.pressed.connect(_pause)
 	top.add_child(pause)
 	var title_text := ("Daily  %s" % Save.today_label()) if mode == "daily" else ("Level %d" % level)
-	var title := UI.label(title_text, 64, Color.WHITE, 14)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(title)
+	var title_pill := UI.panel(UI.PANEL, 50, 14)
+	title_pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_pill.add_child(UI.label(title_text, 56, Color.WHITE, 10))
+	top.add_child(title_pill)
 	var help := UI.icon_button(UI.tex("help"), UI.BLUE)
 	help.pressed.connect(func() -> void: app.show_howto())
 	top.add_child(help)
@@ -68,6 +87,9 @@ func _build() -> void:
 	hp.add_child(_hearts_row)
 	status.add_child(hp)
 	status.add_child(UI.spacer())
+	var coin_chip := UI.chip("coin", str(Save.geti("coins")))
+	_coin_label = coin_chip.find_child("Value", true, false)
+	status.add_child(coin_chip)
 	var count_chip := UI.chip("dino", "0/0")
 	_count_label = count_chip.find_child("Value", true, false)
 	status.add_child(count_chip)
@@ -89,10 +111,21 @@ func _build() -> void:
 	_board_slot.add_child(_loading)
 
 	var bottom := UI.hbox(20)
+	bottom.custom_minimum_size.y = 240
+	_buddy_slot = Control.new()
+	_buddy_slot.custom_minimum_size = Vector2(Buddy.SIDE, Buddy.SIDE)
+	_buddy_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom.add_child(_buddy_slot)
+	var side := UI.vbox(10)
+	side.alignment = BoxContainer.ALIGNMENT_CENTER
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_combo_label = UI.label("", 44, UI.GOLD, 10)
+	side.add_child(_combo_label)
 	_hint_btn = UI.button("Hint", UI.ORANGE, 54, UI.tex("bulb"))
 	_hint_btn.custom_minimum_size = Vector2(460, 150)
 	_hint_btn.pressed.connect(_hint)
-	bottom.add_child(_hint_btn)
+	side.add_child(_hint_btn)
+	bottom.add_child(side)
 	v.add_child(bottom)
 	_refresh_hud()
 
@@ -163,6 +196,10 @@ func _start() -> void:
 		hearts = clampi(int(saved.get("hearts", 3)), 1, 3)
 		elapsed = float(saved.get("time", 0))
 		hint_used = bool(saved.get("hint", false))
+	_buddy = Buddy.new()
+	_buddy.texture = UI.dino_tex(team[0])
+	_buddy_slot.add_child(_buddy)
+	_buddy.say.call_deferred("Let's go!" if board.placed_count == 0 else "Welcome back!")
 	playing = true
 	_refresh_hud()
 
@@ -171,6 +208,10 @@ func _start() -> void:
 func _process(delta: float) -> void:
 	if playing and not app.has_modal():
 		elapsed += delta
+		_minute_acc += delta
+		if _minute_acc >= 15.0:
+			_minute_acc -= 15.0
+			Save.mission_event("minutes", 0.25)
 		var secs := int(elapsed)
 		if secs != _last_secs:
 			_last_secs = secs
@@ -181,22 +222,47 @@ func _refresh_hud() -> void:
 		c.queue_free()
 	for i in 3:
 		_hearts_row.add_child(UI.image(UI.tex("heart" if i < hearts else "heart_empty"), 70))
-	_hint_btn.text = "Hint  x%d" % Save.geti("hints")
+	var hints: int = Save.geti("hints")
+	_hint_btn.text = ("Hint  x%d" % hints) if hints > 0 else ("Hint  %d coins" % Save.HINT_PRICE)
+	_coin_label.text = str(Save.geti("coins"))
+	_combo_label.text = ("Combo x%d" % combo) if combo >= 2 else ("Win streak x%d" % session_wins if session_wins >= 2 else "")
 	if board != null:
 		_count_label.text = "%d/%d" % [board.placed_count, puzzle.n]
 	_timer_label.text = UI.fmt_time(int(elapsed))
 
-func _on_placed(_cell: int) -> void:
-	Sfx.play("plop", 0.94 + 0.03 * board.placed_count)
+func _local(cell: int) -> Vector2:
+	return board.cell_center_global(cell) - global_position
+
+func _on_placed(cell: int, by_hint: bool = false) -> void:
+	if not by_hint:
+		combo += 1
+		max_combo = maxi(max_combo, combo)
+	Sfx.play("plop", 0.94 + 0.05 * mini(combo, 9))
 	Sfx.buzz(25)
+	Save.mission_event("dinos", 1)
+	var at := _local(cell)
+	var tint: Color = UI.PALETTE[int(puzzle.colors[puzzle.regions[cell]]) % UI.PALETTE.size()]
+	FX.burst(self, at, [Color.WHITE, tint, UI.GOLD], 18, 560.0)
+	if combo >= 2 and not by_hint:
+		var word: String = CALLOUTS[mini(combo - 2, CALLOUTS.size() - 1)]
+		FX.comic(self, at - Vector2(0, 150), "%s\nx%d" % [word, combo], UI.PALETTE[(combo + 2) % UI.PALETTE.size()].darkened(0.1))
+		Sfx.play("pop", 0.9 + 0.08 * mini(combo, 8))
+	if _buddy != null and board.placed_count < puzzle.n:
+		_buddy.cheer(CHEERS[randi() % CHEERS.size()] if (combo >= 2 or by_hint) else "")
 	_refresh_hud()
 	if board.placed_count == puzzle.n:
 		_win()
 
-func _on_wrong(_cell: int) -> void:
+func _on_wrong(cell: int) -> void:
 	hearts -= 1
+	combo = 0
 	Sfx.play("thud")
 	Sfx.buzz(70)
+	FX.flash(self, Color(0.95, 0.15, 0.2, 0.32))
+	FX.burst(self, _local(cell), [UI.RED, Color("ffb3ba")], 14, 480.0, UI.tex("heart"), 0.35)
+	FX.float_text(self, _local(cell) - Vector2(0, 90), "-1", UI.RED, 64)
+	if _buddy != null:
+		_buddy.sad(OOPS[randi() % OOPS.size()])
 	_refresh_hud()
 	if hearts <= 0:
 		_fail()
@@ -204,17 +270,21 @@ func _on_wrong(_cell: int) -> void:
 func _hint() -> void:
 	if not playing or board == null:
 		return
-	if Save.geti("hints") <= 0:
-		app.toast("No hints left. Solve the Daily Puzzle or earn 3 stars on a new level to get more.")
-		return
 	var cell: int = board.hint_cell()
 	if cell < 0:
 		return
-	Save.data["hints"] = Save.geti("hints") - 1
-	Save.flush()
+	if Save.geti("hints") > 0:
+		Save.data["hints"] = Save.geti("hints") - 1
+		Save.flush()
+	elif Save.spend(Save.HINT_PRICE):
+		Sfx.play("coin")
+		FX.float_text(self, _hint_btn.global_position - global_position + Vector2(_hint_btn.size.x * 0.5, -30), "-%d" % Save.HINT_PRICE, UI.GOLD, 52)
+	else:
+		app.toast("Not enough coins. Win puzzles, finish missions and claim your Daily Gift to earn more.")
+		return
 	hint_used = true
 	board.place_dino(cell, true, true)
-	_on_placed(cell)
+	_on_placed(cell, true)
 
 func _stars() -> int:
 	var mistakes := 3 - hearts
@@ -230,15 +300,41 @@ func _win() -> void:
 	var stars := _stars()
 	var secs := int(elapsed)
 	var info := {}
+	var replay: bool = (mode == "daily" and Save.daily_done_today()) or (mode == "level" and Save.stars_for(level) > 0)
 	if mode == "daily":
 		info = Save.complete_daily(secs)
 	else:
 		Save.complete_level(level, stars, secs)
+	# ---- rewards: coins scale with board size, stars, best combo and the session win streak
+	var mult: float = 1.0 + 0.1 * mini(session_wins, 5)
+	session_wins += 1
+	var coins: int = int(round((10 + 2 * puzzle.n + 5 * stars + 2 * max_combo + (30 if mode == "daily" else 0)) * mult))
+	var xp: int = 20 + 5 * puzzle.n + 5 * stars
+	if replay:
+		coins = maxi(3, coins / 4)
+		xp = xp / 4
+	Save.add_coins(coins)
+	Save.mission_event("solve", 1)
+	Save.mission_event("stars", stars)
+	Save.mission_event("combo", max_combo, true)
+	if hearts == 3:
+		Save.mission_event("perfect", 1)
+	if mode == "daily":
+		Save.mission_event("daily", 1)
+	var levels_up: int = Save.add_xp(xp)
+	var chest: Dictionary = Save.add_solve()
+	Save.flush()
+	info.merge({"coins": coins, "xp": xp, "mult": mult, "levels_up": levels_up, "chest": chest})
 	var unlocks: Array = Save.collect_new_unlocks()
 	Sfx.play("win")
 	Sfx.buzz(40)
 	board.celebrate()
 	_confetti()
+	FX.flash(self, Color(1, 1, 1, 0.35), 0.5)
+	FX.comic(self, Vector2(size.x * 0.5, size.y * 0.3), "SOLVED!", UI.GREEN, 620.0)
+	if _buddy != null:
+		_buddy.party()
+	_refresh_hud()
 	await get_tree().create_timer(1.25).timeout
 	if is_inside_tree():
 		_show_win(stars, secs, info, unlocks)
@@ -278,7 +374,35 @@ func _show_win(stars: int, secs: int, info: Dictionary, unlocks: Array) -> void:
 		if i < stars:
 			star_nodes.append(s)
 	v.add_child(row)
-	v.add_child(UI.label("Time  %s" % UI.fmt_time(secs), 52))
+	v.add_child(UI.label("Time  %s" % UI.fmt_time(secs), 48))
+	var loot := UI.panel(Color(1, 1, 1, 0.12), 34, 22)
+	var lv := UI.vbox(12)
+	var cr := UI.hbox(12)
+	cr.add_child(UI.image(UI.tex("coin"), 64))
+	var mult: float = info["mult"]
+	cr.add_child(UI.label("+%d coins" % info["coins"] + ("   (streak x%.1f)" % mult if mult > 1.0 else ""), 44, UI.GOLD))
+	lv.add_child(cr)
+	var xr := UI.hbox(12)
+	xr.add_child(UI.image(UI.tex("bolt"), 56))
+	var pl: Array = Save.level_info()
+	xr.add_child(UI.label("+%d XP   Level %d" % [info["xp"], pl[0]], 40, Color("8fe3ff")))
+	lv.add_child(xr)
+	lv.add_child(UI.bar(float(pl[1]), float(pl[2]), Color("5ad1ff"), 22))
+	if int(info["levels_up"]) > 0:
+		lv.add_child(UI.label("LEVEL UP!  %s  +50 coins +1 hint" % Save.title(), 38, UI.GOLD, 8))
+	var chest: Dictionary = info["chest"]
+	var chr := UI.hbox(12)
+	chr.add_child(UI.image(UI.tex("chest"), 64))
+	if chest.is_empty():
+		var cb := UI.bar(float(Save.geti("chest_prog")), float(Save.CHEST_EVERY), UI.GOLD, 22)
+		cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chr.add_child(cb)
+		chr.add_child(UI.label("%d/%d" % [Save.geti("chest_prog"), Save.CHEST_EVERY], 36, UI.CREAM))
+	else:
+		chr.add_child(UI.label("Chest opened!  %s" % Save.describe(chest), 36, UI.GOLD))
+	lv.add_child(chr)
+	loot.add_child(lv)
+	v.add_child(loot)
 	if mode == "daily":
 		var sr := UI.hbox(12)
 		sr.add_child(UI.image(UI.tex("flame"), 64))
@@ -326,6 +450,12 @@ func _show_win(stars: int, secs: int, info: Dictionary, unlocks: Array) -> void:
 		tw.tween_property(s, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if not unlocks.is_empty():
 		Sfx.play("unlock")
+	if int(info["levels_up"]) > 0:
+		Sfx.play("levelup")
+	elif not chest.is_empty():
+		Sfx.play("chest")
+	var mid := get_viewport_rect().size * 0.5
+	FX.burst(app, mid, [UI.GOLD, Color("fff2b0")], 24, 900.0, UI.tex("coin"), 0.45)
 
 func _go_home() -> void:
 	app.go("home", {"ask_rate": mode == "daily" and finished})
@@ -354,6 +484,8 @@ func _fail() -> void:
 	playing = false
 	board.interactive = false
 	Save.clear_progress(key)
+	session_wins = 0
+	_refresh_hud()
 	Sfx.play("fail")
 	await get_tree().create_timer(0.7).timeout
 	if not is_inside_tree():
@@ -365,6 +497,12 @@ func _fail() -> void:
 		row.add_child(UI.image(UI.tex("heart_empty"), 110))
 	v.add_child(row)
 	v.add_child(UI.wrap_label("The dinos wandered off. Give it another go!", 44, 760))
+	if not continued and Save.geti("coins") >= Save.CONTINUE_PRICE:
+		var cont := UI.button("Continue  %d" % Save.CONTINUE_PRICE, UI.GOLD.darkened(0.15), 56, UI.tex("coin"))
+		cont.name = "ContinueBtn"
+		cont.custom_minimum_size.y = 160
+		cont.pressed.connect(_continue)
+		v.add_child(cont)
 	var retry := UI.button("Try Again", UI.GREEN, 60)
 	retry.custom_minimum_size.y = 160
 	retry.pressed.connect(func() -> void: app.go("game", args))
@@ -374,9 +512,24 @@ func _fail() -> void:
 	v.add_child(home)
 	app.show_modal(v, func() -> void: app.go("home"))
 
+## Pay coins to get one heart back and keep the board as it is (once per attempt).
+func _continue() -> void:
+	if not Save.spend(Save.CONTINUE_PRICE):
+		return
+	continued = true
+	hearts = 1
+	playing = true
+	board.interactive = true
+	app.close_modal()
+	Sfx.play("coin")
+	if _buddy != null:
+		_buddy.cheer("One more try!")
+	_refresh_hud()
+
 # ---------------------------------------------------------------------- pause
 
 func _save_progress() -> void:
+	Save.flush()
 	if board == null or finished or hearts <= 0:
 		return
 	if board.placed_count == 0 and elapsed < 3.0:

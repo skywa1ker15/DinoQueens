@@ -1,4 +1,6 @@
-# DinoQueens 1.0.0 - Development and Testing Report
+# DinoQueens - Development and Testing Report
+
+Current version: **1.1.0** (visual upgrade and reward system, section 6). Sections 1 to 5 describe the 1.0.0 release.
 
 Date: 8 December 2026 · Engine: Godot 4.7.1 (GDScript, GL Compatibility) · Package: `io.github.skywa1ker15.dinoqueens`
 
@@ -78,3 +80,38 @@ Two changes were made and the build was repeated, with no second play test:
 4. Fill in the listing from `store/listing.md`, including Data safety (no data collected), content rating and "no ads".
 5. New personal developer accounts must run a closed test with 12 testers for 14 days before production access.
 6. Confirm the package name is the one you want. It cannot be changed after the first upload.
+
+## 6. Version 1.1.0 - visual upgrade and reward system
+
+### Visuals
+| Area | Change |
+| --- | --- |
+| Glass UI | Panels, chips, dialogs, toasts and the bottom navigation are frosted glass: a shader swaps each panel's fill for a pre-blurred copy of the background, tinted, with a light rim and soft shadow. Dialogs dim the screen with translucent frosted glass |
+| Layout | Home has a profile bar (player level, title, XP bar, coins), three reward cards (Daily Gift, Missions, Chest), primary PLAY and Daily buttons and a bottom navigation bar. The game HUD uses glass pills for title, hearts, coins, dino count and timer |
+| Motion | Screens scale and fade in, buttons spring when pressed, claimable cards pulse, light motes drift over the background, placed dinos wiggle at random |
+| VFX | Sparkle burst in the region colour on every placement, red screen flash plus heart shards and "-1" on a mistake, white flash, "SOLVED!" burst and confetti on a win, coin showers for rewards |
+| Comic call-outs | Consecutive correct placements build a combo with pop-up bursts: NICE!, GREAT!, SUPER!, RAWR-SOME!, DINO-MITE! |
+| Buddy | A dino from your team stands beside the Hint button, breathes, hops and cheers on good moves, wobbles and says "Oops!" on mistakes and dances on a win, with comic speech bubbles |
+| SFX | Five new effects (coin, pop, whoosh, chest, level-up); placement pitch rises with the combo |
+
+### Reward system
+| Loop | Rule |
+| --- | --- |
+| Coins | Paid on every win: 10 + 2 x board size + 5 x stars + 2 x best combo (+30 for the daily). Replays of solved puzzles pay a quarter. New players start with 100 |
+| Longer sessions | Each win in a row since opening the app adds 10% coins, up to +50%; a failed level resets it. A treasure chest opens every 5 solves (80 to 150 coins, a hint, sometimes a Streak Shield). A "play for 10 minutes" mission exists |
+| XP and levels | Every win gives XP; each player level pays 50 coins and a hint and progresses through 8 titles from Hatchling to Dino Queen |
+| Come back tomorrow | 7-day Daily Gift track (30 to 200 coins, hints, a Streak Shield on day 7). Missing a day does not reset it. Three daily missions are dealt from a pool of seven by date; finishing all three opens a bonus chest. The existing daily streak is unchanged |
+| Coin sinks | Buy a hint for 40 coins when you have none; continue a failed level once for 60 coins with one heart |
+
+Everything stays offline and free: coins cannot be bought and there are no ads. Chest contents are random but nothing is paid for, so there is no paid loot box.
+
+### Testing for 1.1.0
+- Unit tests: 1,145 checks, 0 failures (puzzle engine unchanged).
+- Play test (one run): **69 checks, 0 failures**, no script errors. Log: `docs/playtest/playtest_log_1.1.0.txt`. Screenshots: `docs/playtest/v110_gameplay.jpg`, `v110_rewards.jpg`.
+- New checks cover: combo tracking, coins and XP on a win, chest progress, the Daily Gift pop-up and claim, level-up, session win streak and its reset, buying a hint, Continue (once only), the missions dialog and claiming, and the rules for the gift track, missions, bonus chest, 5-solve chest, level-up reward and coin floor.
+- After the play test one line was added (the win-streak label now refreshes on the fail screen). Verified by the compile check only.
+
+### Not tested in 1.1.0
+- Still never run on an Android device. The glass shader and particles ran on desktop OpenGL (same GL Compatibility renderer); performance on low-end phones is unmeasured.
+- The new sounds were not listened to.
+- Reward balance (coin amounts, prices) is a first guess and has had no real players.

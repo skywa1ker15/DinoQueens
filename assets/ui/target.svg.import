@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dlgkar4gmwg7r"
-path="res://.godot/imported/pt0.png-3179715c654f3fc2cf2ba51a36e0c9f6.ctex"
+uid="uid://bfwaemaombydp"
+path="res://.godot/imported/target.svg-60e27327d5edca9a1995619e539fbcfa.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://docs/playtest/pt0.png"
-dest_files=["res://.godot/imported/pt0.png-3179715c654f3fc2cf2ba51a36e0c9f6.ctex"]
+source_file="res://assets/ui/target.svg"
+dest_files=["res://.godot/imported/target.svg-60e27327d5edca9a1995619e539fbcfa.ctex"]
 
 [params]
 
@@ -38,3 +38,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
+svg/scale=1.0
+editor/scale_with_editor_scale=false
+editor/convert_colors_with_editor_theme=false

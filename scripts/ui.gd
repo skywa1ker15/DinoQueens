@@ -15,7 +15,113 @@ const CREAM := Color("fff3d6")
 const PALETTE := [Color("7ddc3c"), Color("ffcf3d"), Color("4fb6ff"), Color("b678f5"), Color("ff74ad"),
 	Color("ff9038"), Color("3fe0cf"), Color("ffe9bd"), Color("8f9cff")]
 
+const KEY := Color(0, 1, 0, 1)   # fill colour the glass shader swaps for the frosted backdrop
+const TINTS := {
+	"dark": Color(0.09, 0.07, 0.24, 0.5),
+	"light": Color(1, 1, 1, 0.28),
+	"card": Color(0.13, 0.1, 0.34, 0.68),
+	"dim": Color(0.03, 0.02, 0.1, 0.6),
+}
+const GLASS_CODE := """
+shader_type canvas_item;
+uniform sampler2D backdrop : filter_linear, repeat_disable;
+uniform vec2 cover = vec2(1.0);
+uniform vec4 tint = vec4(0.1, 0.08, 0.25, 0.5);
+void fragment() {
+	vec4 c = COLOR;
+	if (c.g > 0.97 && c.r < 0.03 && c.b < 0.03) {
+		vec3 g = texture(backdrop, (SCREEN_UV - 0.5) * cover + 0.5).rgb;
+		g = mix(g, tint.rgb, tint.a);
+		g += vec3(0.07) * (1.0 - SCREEN_UV.y);
+		COLOR = vec4(g, c.a);
+	}
+}
+"""
+
 static var _font: Font = null
+static var _shader: Shader = null
+static var _mats := {}
+static var _backdrop: Texture2D = null
+static var _cover := Vector2.ONE
+static var _dot: Texture2D = null
+
+## Frosted-glass material. `kind` is a TINTS key or a colour in html form.
+static func glass(kind: String) -> ShaderMaterial:
+	if not _mats.has(kind):
+		if _shader == null:
+			_shader = Shader.new()
+			_shader.code = GLASS_CODE
+		var m := ShaderMaterial.new()
+		m.shader = _shader
+		var tint: Color = TINTS[kind] if TINTS.has(kind) else Color(Color.html(kind), 0.6)
+		m.set_shader_parameter("tint", tint)
+		m.set_shader_parameter("backdrop", _backdrop)
+		m.set_shader_parameter("cover", _cover)
+		_mats[kind] = m
+	return _mats[kind]
+
+static func set_backdrop(texture: Texture2D, cover: Vector2) -> void:
+	_backdrop = texture
+	_cover = cover
+	for k in _mats:
+		_mats[k].set_shader_parameter("backdrop", texture)
+		_mats[k].set_shader_parameter("cover", cover)
+
+static func glass_box(radius: int = 40, pad: int = 28) -> StyleBoxFlat:
+	var sb := box(KEY, radius)
+	sb.set_border_width_all(3)
+	sb.border_color = Color(1, 1, 1, 0.32)
+	sb.shadow_color = Color(0, 0, 0, 0.22)
+	sb.shadow_size = 12
+	sb.shadow_offset = Vector2(0, 6)
+	sb.set_content_margin_all(pad)
+	return sb
+
+## Soft round sprite for particles.
+static func dot() -> Texture2D:
+	if _dot == null:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.6, 1.0])
+		g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0)])
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.width = 48
+		t.height = 48
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		_dot = t
+	return _dot
+
+static func springy(b: Button) -> void:
+	b.button_down.connect(func() -> void:
+		b.pivot_offset = b.size * 0.5
+		b.create_tween().tween_property(b, "scale", Vector2(0.94, 0.94), 0.06))
+	b.button_up.connect(func() -> void:
+		b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
+
+## Translucent frosted button for secondary actions.
+static func glass_button(text: String, color: Color, size: int = 44, icon: Texture2D = null) -> Button:
+	var b := button(text, color, size, icon)
+	b.material = glass(color.to_html(false))
+	var sb := glass_box(34, 30)
+	sb.content_margin_top = 22
+	sb.content_margin_bottom = 26
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(st, sb)
+	return b
+
+static func bar(value: float, maximum: float, color: Color, height: int = 26) -> ProgressBar:
+	var pb := ProgressBar.new()
+	pb.min_value = 0.0
+	pb.max_value = maxf(maximum, 0.001)
+	pb.value = clampf(value, 0.0, maximum)
+	pb.show_percentage = false
+	pb.custom_minimum_size.y = height
+	pb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pb.add_theme_stylebox_override("background", box(Color(0, 0, 0, 0.38), height / 2))
+	pb.add_theme_stylebox_override("fill", box(color, height / 2))
+	return pb
 
 static func font() -> Font:
 	if _font == null:
@@ -98,6 +204,7 @@ static func button(text: String, color: Color, size: int = 52, icon: Texture2D =
 		b.add_theme_constant_override("icon_max_width", int(size * 1.3))
 		b.add_theme_constant_override("h_separation", 18)
 	b.pressed.connect(func() -> void: Sfx.play("tap"))
+	springy(b)
 	return b
 
 static func icon_button(icon: Texture2D, color: Color, side: int = 124) -> Button:
@@ -116,11 +223,16 @@ static func image(texture: Texture2D, side: int) -> TextureRect:
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return t
 
-static func panel(color: Color = PANEL, radius: int = 40, pad: int = 28) -> PanelContainer:
+## Frosted panel by default; pass a non-PANEL colour for a solid one.
+static func panel(color: Color = PANEL, radius: int = 40, pad: int = 28, kind: String = "dark") -> PanelContainer:
 	var p := PanelContainer.new()
-	var sb := box(color, radius)
-	sb.set_content_margin_all(pad)
-	p.add_theme_stylebox_override("panel", sb)
+	if color == PANEL:
+		p.add_theme_stylebox_override("panel", glass_box(radius, pad))
+		p.material = glass(kind)
+	else:
+		var sb := box(color, radius)
+		sb.set_content_margin_all(pad)
+		p.add_theme_stylebox_override("panel", sb)
 	return p
 
 static func hbox(sep: int = 16) -> HBoxContainer:

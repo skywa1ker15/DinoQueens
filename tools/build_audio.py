@@ -39,6 +39,12 @@ save("win", mix([(0.0, tone(523.25, 0.6)), (0.13, tone(659.25, 0.6)), (0.26, ton
 save("fail", mix([(0.0, tone(392, 0.5, k=7)), (0.2, tone(311.13, 0.5, k=7)), (0.42, tone(261.63, 0.9, k=5))], 1.4), 0.6)
 save("unlock", mix([(0.0, tone(659.25, 0.3)), (0.09, tone(880, 0.3)), (0.18, tone(1108.7, 0.3)), (0.27, tone(1318.5, 0.8, k=5))], 1.1), 0.6)
 
+save("coin", mix([(0, tone(1568, 0.12, k=30)), (0.06, tone(2093, 0.3, k=14))], 0.4), 0.45)
+save("pop", sweep(420, 900, 0.09, 30), 0.45)
+save("whoosh", env(lp(rng.standard_normal(int(SR * 0.3)), 14), a=0.12, k=9), 0.3)
+save("chest", mix([(0, 0.6 * env(lp(rng.standard_normal(int(SR * 0.25)), 20), k=14)), (0.18, tone(783.99, 0.4)), (0.28, tone(1046.5, 0.4)), (0.38, tone(1318.5, 0.5)), (0.48, tone(1568, 1.0, k=4))], 1.6), 0.65)
+save("levelup", mix([(0, tone(523.25, 0.25)), (0.1, tone(659.25, 0.25)), (0.2, tone(783.99, 0.25)), (0.3, tone(1046.5, 0.3)), (0.45, tone(1318.5, 1.0, k=4)), (0.45, 0.6 * tone(1046.5, 1.0, k=4))], 1.6), 0.65)
+
 # --- music: gentle pentatonic kalimba loop over soft pads (C G Am F), 84 bpm, 8 bars ---
 beat = 60 / 84; bars = 8; total = bars * 4 * beat
 penta = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99]

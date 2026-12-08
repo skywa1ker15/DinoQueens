@@ -68,7 +68,7 @@ func double_tap(cell: int) -> void:
 
 func find_button(root: Node, text: String) -> Button:
 	for c in root.get_children():
-		if c is Button and c.is_visible_in_tree() and c.text.begins_with(text):
+		if c is Button and c.is_visible_in_tree() and not c.disabled and c.text != "" and c.text.begins_with(text):
 			return c
 		var r := find_button(c, text)
 		if r != null:
@@ -81,6 +81,14 @@ func press(text: String) -> bool:
 		return false
 	await tap(b.global_position + b.size * 0.5)
 	await wait(0.4)
+	return true
+
+func press_node(node_name: String) -> bool:
+	var b = app.find_child(node_name, true, false)
+	if b == null or not b.is_visible_in_tree():
+		return false
+	await tap(b.global_position + b.size * 0.5)
+	await wait(0.5)
 	return true
 
 func wrong_open_cell(b) -> int:
@@ -174,6 +182,9 @@ func run() -> void:
 	await wait(2.2)
 	check(app.has_modal() and app.screen.finished, "win modal appears after the last dino")
 	check(Save.stars_for(1) == 2 and Save.geti("unlocked") == 2, "level 1 saved with 2 stars and level 2 unlocked")
+	check(app.screen.max_combo >= 4, "combo counter tracked the placement run (best x%d)" % app.screen.max_combo)
+	check(Save.geti("coins") > 100 and Save.geti("xp") > 0, "win pays coins (%d) and XP (%d)" % [Save.geti("coins"), Save.geti("xp")])
+	check(Save.geti("chest_prog") == 1 and Save.geti("solved") == 1, "win counts toward the treasure chest")
 	await shot("level1_win")
 
 	# ---- resume mid-level
@@ -183,7 +194,14 @@ func run() -> void:
 	await wait(0.3)
 	app.screen._save_progress()
 	app.go("home")
-	await wait(0.4)
+	await wait(0.7)
+	check(app.has_modal() and Save.login_available(), "daily gift pops up on returning home")
+	await shot("daily_gift")
+	var coins_before: int = Save.geti("coins")
+	check(await press("Claim"), "Claim button pressed")
+	await wait(0.3)
+	check(Save.geti("coins") == coins_before + 30 and not Save.login_available() and not app.has_modal(), "day-1 gift pays 30 coins once")
+	await shot("home_after_gift")
 	await press("PLAY")
 	b = app.screen.board
 	check(b.placed_count == 1, "in-progress level is restored after leaving")
@@ -195,11 +213,19 @@ func run() -> void:
 	await solve(b)
 	await wait(2.4)
 	check(Save.stars_for(2) == 2, "hinted level is capped at 2 stars")
+	check(int(Save.level_info()[0]) >= 2, "XP from two wins reaches player level 2")
+	check(app.screen.session_wins == 2, "session win streak counts 2 wins")
+	await shot("level2_win_levelup")
 
 	# ---- fail state
 	app.go("game", {"mode": "level", "level": 3})
 	await wait(0.5)
 	b = app.screen.board
+	Save.data["hints"] = 0
+	Save.data["coins"] = 200
+	app.screen._refresh_hud()
+	check(await press("Hint"), "hint button pressed with no hints left")
+	check(b.placed_count == 1 and Save.geti("coins") == 200 - Save.HINT_PRICE, "a hint can be bought for %d coins" % Save.HINT_PRICE)
 	for k in 3:
 		var w := wrong_open_cell(b)
 		if w >= 0:
@@ -207,6 +233,13 @@ func run() -> void:
 	await wait(1.4)
 	check(app.screen.hearts == 0 and app.has_modal(), "three wrong guesses end the level")
 	await shot("fail")
+	coins_before = Save.geti("coins")
+	check(await press_node("ContinueBtn"), "Continue button pressed")
+	check(app.screen.hearts == 1 and not app.has_modal() and b.placed_count == 1 and Save.geti("coins") == coins_before - Save.CONTINUE_PRICE, "Continue costs coins, restores 1 heart and keeps the board")
+	await double_tap(wrong_open_cell(b))
+	await wait(1.4)
+	check(app.has_modal() and app.find_child("ContinueBtn", true, false) == null, "Continue is offered only once per attempt")
+	check(app.screen.session_wins == 0, "failing resets the session win streak")
 	check(await press("Try Again"), "Try Again restarts the level")
 	check(app.screen.hearts == 3 and app.screen.board.placed_count == 0, "restart gives a clean board and 3 hearts")
 
@@ -263,6 +296,27 @@ func run() -> void:
 	check(app.screen_name == "home", "Home returns to the home screen")
 	await shot("home_after_daily")
 
+	# ---- missions
+	check(await press_node("MissionsCard"), "missions card opens the missions dialog")
+	check(app.has_modal(), "missions dialog is shown")
+	await shot("missions")
+	var ready: int = Save.missions_claimable()
+	if ready > 0:
+		coins_before = Save.geti("coins")
+		for i in 3:
+			var cb = app.find_child("Claim%d" % i, true, false)
+			if cb != null and not cb.disabled:
+				await tap(cb.global_position + cb.size * 0.5)
+				await wait(0.5)
+				break
+		check(Save.geti("coins") > coins_before and Save.missions_claimable() == ready - 1, "claiming a finished mission pays coins")
+		await shot("missions_claimed")
+	else:
+		note("INFO  no mission was claimable today (%s)" % str(Save.missions()))
+	await press("Close")
+	await wait(0.5)
+	check(app.screen_name == "home" and not app.has_modal(), "missions dialog closes back to home")
+
 	# ---- menus
 	await press("Levels")
 	await wait(0.6)
@@ -298,6 +352,34 @@ func run() -> void:
 	Save.data["last_daily"] = Save.day_num() - 2
 	info = Save.complete_daily(50)
 	check(info["froze"] and info["streak"] == 6 and Save.geti("freezes") == 0, "a streak shield covers one missed day")
+
+	# ---- reward rules (pure logic)
+	Save.data["login_day"] = Save.day_num() - 1
+	var idx: int = Save.geti("login_idx")
+	coins_before = Save.geti("coins")
+	var gift: Dictionary = Save.claim_login()
+	check(gift == Save.LOGIN_REWARDS[idx] and Save.geti("coins") == coins_before + int(gift["coins"]) and Save.claim_login().is_empty(), "next-day gift advances the 7-day track and cannot be claimed twice")
+	Save.data["login_day"] = Save.day_num() - 5
+	check(Save.geti("login_idx") == idx + 1 and Save.login_available(), "skipping days keeps the gift track position")
+	Save.data["missions"] = {}
+	var ms: Array = Save.missions()
+	check(ms.size() == 3 and ms[0]["id"] != ms[1]["id"] and ms[1]["id"] != ms[2]["id"], "three distinct daily missions are dealt")
+	check(Save.claim_mission(0).is_empty(), "an unfinished mission cannot be claimed")
+	for m in ms:
+		Save.mission_event(m["id"], m["goal"])
+	var r1: Dictionary = Save.claim_mission(0)
+	var r2: Dictionary = Save.claim_mission(1)
+	var r3: Dictionary = Save.claim_mission(2)
+	check(not r1.has("chest") and not r2.has("chest") and r3.has("chest") and Save.claim_mission(2).is_empty(), "finishing all three missions opens one bonus chest")
+	Save.data["chest_prog"] = Save.CHEST_EVERY - 1
+	coins_before = Save.geti("coins")
+	var chest: Dictionary = Save.add_solve()
+	check(int(chest.get("coins", 0)) >= 80 and Save.geti("chest_prog") == 0 and Save.geti("coins") == coins_before + int(chest["coins"]), "every 5th solve opens a treasure chest")
+	Save.data["xp"] = 0
+	Save.data["hints"] = 0
+	check(Save.add_xp(100) == 1 and int(Save.level_info()[0]) == 2 and Save.geti("hints") == 1, "levelling up pays a hint and coins")
+	Save.data["coins"] = 10
+	check(not Save.spend(40) and Save.geti("coins") == 10, "coins cannot go negative")
 
 	# ---- persistence round trip
 	Save.flush()

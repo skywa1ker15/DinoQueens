@@ -9,6 +9,8 @@ Place one dino in every row, column and colour region; dinos may never touch, ev
 - Daily puzzle generated on-device from the date (`hash("YYYYMMDD")`), identical for every player, no server
 - Tap to mark X, drag to mark many, double-tap to place; auto-X propagation; 3 hearts; hints
 - Streaks with Streak Shields, 11 collectible dinos, colour-blind pattern mode, share card
+- Frosted-glass UI, combo call-outs, a reacting buddy dino, particle effects
+- Rewards: coins, XP levels and titles, 7-day Daily Gift, daily missions, treasure chests, session win-streak bonus
 - Fully offline, no ads, no analytics, one normal permission (`VIBRATE`)
 
 ## Layout
@@ -17,7 +19,8 @@ Place one dino in every row, column and colour region; dinos may never touch, ev
 | `scripts/puzzle.gd` | Generator, exact uniqueness solver, deduction-based difficulty rating |
 | `scripts/board.gd` | Board rendering and touch handling |
 | `scripts/game.gd`, `home.gd`, `levels.gd`, `skins.gd`, `settings.gd`, `main.gd` | Screens and app shell |
-| `scripts/save.gd`, `sfx.gd`, `share.gd`, `ui.gd` | Persistence, audio/haptics, share sheet, styling |
+| `scripts/save.gd`, `sfx.gd`, `share.gd`, `ui.gd` | Persistence and rewards, audio/haptics, share sheet, styling and glass shader |
+| `scripts/fx.gd`, `buddy.gd` | One-shot effects and the companion dino |
 | `data/levels.json` | Shipped levels (built by `tools/gen_levels.gd`) |
 | `tools/` | Asset, audio and level builders, unit tests, automated play test, Android build script |
 | `art_source/` | Original artwork the sprites and backgrounds are cut from |
