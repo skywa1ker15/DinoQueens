@@ -1,0 +1,44 @@
+PASS  how-to modal closes with its button
+PASS  no modal left on home
+PASS  PLAY button opens the game
+PASS  level 1 board is ready
+PASS  single tap marks an X
+PASS  second slow tap clears the X
+PASS  dragging marks a whole row (5/5)
+PASS  dragging again erases the marks
+PASS  double-tap places a correct dino
+PASS  auto-X marks row, column, region and neighbours (10 tiles)
+PASS  double-tap on a ruled-out tile is refused without losing a heart
+PASS  wrong guess costs one heart and places nothing
+PASS  back button opens the pause menu
+PASS  timer stops while paused
+PASS  resume closes the pause menu
+PASS  win modal appears after the last dino
+PASS  level 1 saved with 2 stars and level 2 unlocked
+PASS  Next Level opens level 2
+PASS  in-progress level is restored after leaving
+PASS  hint button pressed
+PASS  hint places a dino and uses one hint
+PASS  hinted level is capped at 2 stars
+PASS  three wrong guesses end the level
+PASS  Try Again restarts the level
+PASS  restart gives a clean board and 3 hearts
+PASS  all 150 shipped levels load with exactly one solution
+PASS  level 130 is a 9x9 board
+PASS  daily button opens the daily puzzle
+PASS  daily puzzle generated on device in 0.0s
+PASS  daily puzzle is deterministic for today's date
+PASS  daily solve recorded, streak = 1
+PASS  share button pressed
+PASS  share card image rendered
+PASS  Home returns to the home screen
+PASS  levels screen opens
+PASS  dino collection opens
+PASS  a settings toggle responds
+PASS  sound toggle persisted OFF
+PASS  privacy policy opens in-app
+PASS  solving on consecutive days extends the streak
+PASS  a missed streak shows as 0
+PASS  a streak shield covers one missed day
+PASS  save file round-trips
+RESULT: 0 failure(s)

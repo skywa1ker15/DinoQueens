@@ -336,8 +336,10 @@ func _share(stars: int, secs: int) -> void:
 	var lines: Array = []
 	if mode == "daily":
 		title = "Daily Puzzle #%d" % Save.daily_number()
-		lines = ["Solved in %s" % UI.fmt_time(secs), "Daily Streak: %d Days" % Save.geti("streak")]
-		text = "DinoQueens #%d \U01F996 %s | Daily Streak: %d Days" % [Save.daily_number(), UI.fmt_time(secs), Save.geti("streak")]
+		var days: int = Save.geti("streak")
+		var unit := "Day" if days == 1 else "Days"
+		lines = ["Solved in %s" % UI.fmt_time(secs), "Daily Streak: %d %s" % [days, unit]]
+		text = "DinoQueens #%d \U01F996 %s | Daily Streak: %d %s" % [Save.daily_number(), UI.fmt_time(secs), days, unit]
 	else:
 		title = "Level %d" % level
 		lines = ["Solved in %s" % UI.fmt_time(secs), "%d of 3 stars" % stars]
