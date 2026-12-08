@@ -68,7 +68,7 @@ func _build() -> void:
 	add_child(v)
 
 	var top := UI.hbox(16)
-	var pause := UI.icon_button(UI.tex("pause"), UI.PURPLE)
+	var pause := UI.icon_button(UI.tex("pause"), UI.CARD)
 	pause.pressed.connect(_pause)
 	top.add_child(pause)
 	var title_text := ("Daily  %s" % Save.today_label()) if mode == "daily" else ("Level %d" % level)
@@ -76,7 +76,7 @@ func _build() -> void:
 	title_pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_pill.add_child(UI.label(title_text, 56, Color.WHITE, 10))
 	top.add_child(title_pill)
-	var help := UI.icon_button(UI.tex("help"), UI.BLUE)
+	var help := UI.icon_button(UI.tex("help"), UI.CARD)
 	help.pressed.connect(func() -> void: app.show_howto())
 	top.add_child(help)
 	v.add_child(top)
@@ -100,8 +100,8 @@ func _build() -> void:
 	v.add_child(status)
 
 	if mode == "level" and COACH.has(level) and Save.stars_for(level) == 0:
-		var coach := UI.panel(Color(0.16, 0.5, 0.95, 0.92), 34, 22)
-		coach.add_child(UI.wrap_label(COACH[level], 40, 900))
+		var coach := UI.panel(UI.PANEL, 34, 22)
+		coach.add_child(UI.wrap_label(COACH[level], 38, 900, UI.CREAM))
 		v.add_child(coach)
 
 	_board_slot = AspectRatioContainer.new()
@@ -121,7 +121,7 @@ func _build() -> void:
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_combo_label = UI.label("", 44, UI.GOLD, 10)
 	side.add_child(_combo_label)
-	_hint_btn = UI.button("Hint", UI.ORANGE, 54, UI.tex("bulb"))
+	_hint_btn = UI.button("Hint", UI.PURPLE, 54, UI.tex("bulb"))
 	_hint_btn.custom_minimum_size = Vector2(460, 150)
 	_hint_btn.pressed.connect(_hint)
 	side.add_child(_hint_btn)
@@ -375,7 +375,7 @@ func _show_win(stars: int, secs: int, info: Dictionary, unlocks: Array) -> void:
 			star_nodes.append(s)
 	v.add_child(row)
 	v.add_child(UI.label("Time  %s" % UI.fmt_time(secs), 48))
-	var loot := UI.panel(Color(1, 1, 1, 0.12), 34, 22)
+	var loot := UI.panel(Color(0.77, 0.71, 1.0, 0.12), 34, 22)
 	var lv := UI.vbox(12)
 	var cr := UI.hbox(12)
 	cr.add_child(UI.image(UI.tex("coin"), 64))
@@ -421,7 +421,7 @@ func _show_win(stars: int, secs: int, info: Dictionary, unlocks: Array) -> void:
 		ur.add_child(UI.label("New dino: %s!" % d["name"], 44, UI.GOLD, 8))
 		v.add_child(ur)
 	if mode == "level":
-		var next := UI.button("Next Level", UI.GREEN, 60, UI.tex("play"))
+		var next := UI.button("NEXT LEVEL", UI.GREEN, 56, UI.tex("l_play"))
 		next.custom_minimum_size.y = 160
 		next.pressed.connect(func() -> void: app.go("game", {"mode": "level", "level": level + 1}))
 		v.add_child(next)
@@ -498,12 +498,12 @@ func _fail() -> void:
 	v.add_child(row)
 	v.add_child(UI.wrap_label("The dinos wandered off. Give it another go!", 44, 760))
 	if not continued and Save.geti("coins") >= Save.CONTINUE_PRICE:
-		var cont := UI.button("Continue  %d" % Save.CONTINUE_PRICE, UI.GOLD.darkened(0.15), 56, UI.tex("coin"))
+		var cont := UI.button("Continue  %d" % Save.CONTINUE_PRICE, UI.GOLD.darkened(0.3), 52, UI.tex("coin"))
 		cont.name = "ContinueBtn"
 		cont.custom_minimum_size.y = 160
 		cont.pressed.connect(_continue)
 		v.add_child(cont)
-	var retry := UI.button("Try Again", UI.GREEN, 60)
+	var retry := UI.button("TRY AGAIN", UI.GREEN, 56)
 	retry.custom_minimum_size.y = 160
 	retry.pressed.connect(func() -> void: app.go("game", args))
 	v.add_child(retry)
@@ -546,7 +546,7 @@ func _pause() -> void:
 	_save_progress()
 	var v := UI.vbox(22)
 	v.add_child(UI.label("Paused", 72, UI.GOLD, 14))
-	var resume := UI.button("Resume", UI.GREEN, 60, UI.tex("play"))
+	var resume := UI.button("RESUME", UI.GREEN, 56, UI.tex("l_play"))
 	resume.custom_minimum_size.y = 160
 	resume.pressed.connect(func() -> void: app.close_modal())
 	v.add_child(resume)

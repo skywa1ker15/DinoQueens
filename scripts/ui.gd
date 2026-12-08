@@ -1,25 +1,26 @@
 extends RefCounted
 ## Shared look & feel helpers.
 
-const INK := Color("2a1b4d")
+const INK := Color("17142e")
 const PANEL := Color(0.09, 0.075, 0.2, 0.86)
 const CARD := Color("2a2160")
-const GREEN := Color("46c22f")
-const BLUE := Color("2f9bff")
-const PURPLE := Color("8e5cf2")
-const ORANGE := Color("ff9a1f")
-const RED := Color("f2495a")
+const GREEN := Color("8fd3ff")    # primary accent; buttons in this colour get the gradient pill
+const BLUE := Color("4f8dff")
+const PURPLE := Color("8b6cf6")
+const ORANGE := Color("ffa24a")
+const RED := Color("ff5f7e")
 const SLATE := Color("5d5a8c")
-const GOLD := Color("ffd23f")
-const CREAM := Color("fff3d6")
-const PALETTE := [Color("7ddc3c"), Color("ffcf3d"), Color("4fb6ff"), Color("b678f5"), Color("ff74ad"),
-	Color("ff9038"), Color("3fe0cf"), Color("ffe9bd"), Color("8f9cff")]
+const GOLD := Color("ffd66b")
+const CREAM := Color("ddd3ff")    # secondary text / light lavender
+const LILAC := Color("c4b5fd")    # line icons
+const PALETTE := [Color("8b5cf6"), Color("5b8dff"), Color("38c6f4"), Color("2fd9c0"), Color("ff5fb0"),
+	Color("ff7a59"), Color("ffb93d"), Color("c9b8ff"), Color("9be564")]
 
 const KEY := Color(0, 1, 0, 1)   # fill colour the glass shader swaps for the frosted backdrop
 const TINTS := {
-	"dark": Color(0.09, 0.07, 0.24, 0.5),
+	"dark": Color(0.17, 0.13, 0.38, 0.62),
 	"light": Color(1, 1, 1, 0.28),
-	"card": Color(0.13, 0.1, 0.34, 0.68),
+	"card": Color(0.13, 0.1, 0.31, 0.86),
 	"dim": Color(0.03, 0.02, 0.1, 0.6),
 }
 const GLASS_CODE := """
@@ -32,13 +33,14 @@ void fragment() {
 	if (c.g > 0.97 && c.r < 0.03 && c.b < 0.03) {
 		vec3 g = texture(backdrop, (SCREEN_UV - 0.5) * cover + 0.5).rgb;
 		g = mix(g, tint.rgb, tint.a);
-		g += vec3(0.07) * (1.0 - SCREEN_UV.y);
+		g += vec3(0.05) * (1.0 - UV.y);
 		COLOR = vec4(g, c.a);
 	}
 }
 """
 
 static var _font: Font = null
+static var _title_font: Font = null
 static var _shader: Shader = null
 static var _mats := {}
 static var _backdrop: Texture2D = null
@@ -53,7 +55,7 @@ static func glass(kind: String) -> ShaderMaterial:
 			_shader.code = GLASS_CODE
 		var m := ShaderMaterial.new()
 		m.shader = _shader
-		var tint: Color = TINTS[kind] if TINTS.has(kind) else Color(Color.html(kind), 0.6)
+		var tint: Color = TINTS[kind] if TINTS.has(kind) else Color(Color.html(kind).lerp(Color("1c1640"), 0.5), 0.78)
 		m.set_shader_parameter("tint", tint)
 		m.set_shader_parameter("backdrop", _backdrop)
 		m.set_shader_parameter("cover", _cover)
@@ -70,9 +72,9 @@ static func set_backdrop(texture: Texture2D, cover: Vector2) -> void:
 static func glass_box(radius: int = 40, pad: int = 28) -> StyleBoxFlat:
 	var sb := box(KEY, radius)
 	sb.set_border_width_all(3)
-	sb.border_color = Color(1, 1, 1, 0.32)
-	sb.shadow_color = Color(0, 0, 0, 0.22)
-	sb.shadow_size = 12
+	sb.border_color = Color(0.72, 0.66, 1.0, 0.3)
+	sb.shadow_color = Color(0, 0, 0, 0.2)
+	sb.shadow_size = 10
 	sb.shadow_offset = Vector2(0, 6)
 	sb.set_content_margin_all(pad)
 	return sb
@@ -100,16 +102,54 @@ static func springy(b: Button) -> void:
 	b.button_up.connect(func() -> void:
 		b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
 
-## Translucent frosted button for secondary actions.
 static func glass_button(text: String, color: Color, size: int = 44, icon: Texture2D = null) -> Button:
-	var b := button(text, color, size, icon)
-	b.material = glass(color.to_html(false))
-	var sb := glass_box(34, 30)
-	sb.content_margin_top = 22
-	sb.content_margin_bottom = 26
-	for st in ["normal", "hover", "pressed", "disabled"]:
-		b.add_theme_stylebox_override(st, sb)
-	return b
+	return button(text, color, size, icon)
+
+## Rounded icon tile used on cards.
+static func tile(icon_name: String, side: int = 92) -> PanelContainer:
+	var p := panel(Color(0.77, 0.71, 1.0, 0.16), int(side * 0.3), int(side * 0.22))
+	p.custom_minimum_size = Vector2(side, side)
+	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var t := image(tex(icon_name), int(side * 0.56))
+	t.modulate = LILAC
+	p.add_child(t)
+	return p
+
+## Small gold reward tag.
+static func pill(text: String, size: int = 32) -> PanelContainer:
+	var p := panel(Color(1.0, 0.78, 0.3, 0.2), 22, 8)
+	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_left", 14)
+	m.add_theme_constant_override("margin_right", 14)
+	m.add_child(label(text, size, GOLD))
+	p.add_child(m)
+	return p
+
+## Hexagon badge with a sky-to-lavender gradient (player level).
+class Hex extends Control:
+	func _draw() -> void:
+		var pts := PackedVector2Array()
+		var cols := PackedColorArray()
+		var c := size * 0.5
+		for i in 6:
+			var a := TAU * i / 6.0 - PI / 2.0
+			var p := c + Vector2(cos(a), sin(a)) * size.x * 0.5
+			pts.append(p)
+			cols.append(Color("8fd3ff").lerp(Color("cdbcff"), p.x / size.x))
+		draw_polygon(pts, cols)
+
+static func hex(text: String, side: int = 120) -> Control:
+	var h := Hex.new()
+	h.custom_minimum_size = Vector2(side, side)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := label(text, int(side * 0.42), INK)
+	l.add_theme_font_override("font", title_font())
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	h.add_child(l)
+	return h
 
 static func bar(value: float, maximum: float, color: Color, height: int = 26) -> ProgressBar:
 	var pb := ProgressBar.new()
@@ -119,17 +159,27 @@ static func bar(value: float, maximum: float, color: Color, height: int = 26) ->
 	pb.show_percentage = false
 	pb.custom_minimum_size.y = height
 	pb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pb.add_theme_stylebox_override("background", box(Color(0, 0, 0, 0.38), height / 2))
+	pb.add_theme_stylebox_override("background", box(Color(0.55, 0.5, 0.9, 0.2), height / 2))
 	pb.add_theme_stylebox_override("fill", box(color, height / 2))
 	return pb
 
 static func font() -> Font:
 	if _font == null:
 		var fv := FontVariation.new()
-		fv.base_font = load("res://assets/fonts/Fredoka.ttf")
+		fv.base_font = load("res://assets/fonts/Outfit.ttf")
 		fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 600}
 		_font = fv
 	return _font
+
+## Heavy, widely spaced face for titles and the main button.
+static func title_font() -> Font:
+	if _title_font == null:
+		var fv := FontVariation.new()
+		fv.base_font = load("res://assets/fonts/Outfit.ttf")
+		fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 800}
+		fv.spacing_glyph = 3
+		_title_font = fv
+	return _title_font
 
 static func tex(nm: String) -> Texture2D:
 	return load("res://assets/ui/%s.svg" % nm)
@@ -152,9 +202,8 @@ static func label(text: String, size: int = 44, color: Color = Color.WHITE, outl
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
-	if outline > 0:
-		l.add_theme_constant_override("outline_size", outline)
-		l.add_theme_color_override("font_outline_color", INK)
+	if outline >= 14:   # headings
+		l.add_theme_font_override("font", title_font())
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -166,27 +215,46 @@ static func wrap_label(text: String, size: int, width: int, color: Color = Color
 	l.custom_minimum_size.x = width
 	return l
 
+## Primary colour (GREEN) gives the gradient pill with dark text; anything else is tinted glass.
 static func restyle(b: Button, color: Color, radius: int = 34) -> void:
-	var normal := box(color, radius, 12, color.darkened(0.38))
-	normal.content_margin_left = 34
-	normal.content_margin_right = 34
-	normal.content_margin_top = 20
-	normal.content_margin_bottom = 30
-	var pressed := box(color.darkened(0.12), radius, 4, color.darkened(0.45))
-	pressed.content_margin_left = 34
-	pressed.content_margin_right = 34
-	pressed.content_margin_top = 28
-	pressed.content_margin_bottom = 22
-	var disabled := box(Color("4a466b"), radius, 12, Color("302d4a"))
-	disabled.content_margin_left = 34
-	disabled.content_margin_right = 34
-	disabled.content_margin_top = 20
-	disabled.content_margin_bottom = 30
-	b.add_theme_stylebox_override("normal", normal)
-	b.add_theme_stylebox_override("hover", normal)
-	b.add_theme_stylebox_override("pressed", pressed)
-	b.add_theme_stylebox_override("disabled", disabled)
+	var primary := color == GREEN
+	var ink := INK if primary else Color.WHITE
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color",
+			"icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color", "icon_hover_pressed_color"]:
+		if primary or not c.begins_with("icon"):
+			b.add_theme_color_override(c, ink)
+		else:
+			b.remove_theme_color_override(c)
+	b.add_theme_color_override("font_disabled_color", Color(0.75, 0.72, 0.95, 0.5))
+	b.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, 0.4))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	if primary:
+		b.material = null
+		b.add_theme_font_override("font", title_font())
+		for st in ["normal", "hover", "pressed"]:
+			var sb := StyleBoxTexture.new()
+			sb.texture = load("res://assets/ui/cta.png")
+			sb.set_texture_margin_all(64)
+			sb.content_margin_left = 34
+			sb.content_margin_right = 34
+			sb.content_margin_top = 20
+			sb.content_margin_bottom = 28
+			if st == "pressed":
+				sb.modulate_color = Color(0.86, 0.86, 0.92)
+			b.add_theme_stylebox_override(st, sb)
+	else:
+		b.remove_theme_font_override("font")
+		b.material = glass(color.to_html(false))
+		var sb := glass_box(radius, 30)
+		sb.content_margin_top = 22
+		sb.content_margin_bottom = 26
+		for st in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(st, sb)
+	var off := box(Color(0.3, 0.27, 0.5, 0.35), radius)
+	off.set_border_width_all(3)
+	off.border_color = Color(0.72, 0.66, 1.0, 0.14)
+	off.set_content_margin_all(26)
+	b.add_theme_stylebox_override("disabled", off)
 
 static func button(text: String, color: Color, size: int = 52, icon: Texture2D = null) -> Button:
 	var b := Button.new()
@@ -194,11 +262,6 @@ static func button(text: String, color: Color, size: int = 52, icon: Texture2D =
 	b.focus_mode = Control.FOCUS_NONE
 	restyle(b, color)
 	b.add_theme_font_size_override("font_size", size)
-	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(c, Color.WHITE)
-	b.add_theme_color_override("font_disabled_color", Color("a09cc0"))
-	b.add_theme_color_override("font_outline_color", INK)
-	b.add_theme_constant_override("outline_size", 10)
 	if icon != null:
 		b.icon = icon
 		b.add_theme_constant_override("icon_max_width", int(size * 1.3))

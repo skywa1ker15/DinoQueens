@@ -1,6 +1,6 @@
 # DinoQueens - Development and Testing Report
 
-Current version: **1.1.0** (visual upgrade and reward system, section 6). Sections 1 to 5 describe the 1.0.0 release.
+Current version: **1.2.0** (restyle to the supplied art guide, section 7; rewards and effects, section 6). Sections 1 to 5 describe the 1.0.0 release.
 
 Date: 8 December 2026 · Engine: Godot 4.7.1 (GDScript, GL Compatibility) · Package: `io.github.skywa1ker15.dinoqueens`
 
@@ -115,3 +115,26 @@ Everything stays offline and free: coins cannot be bought and there are no ads. 
 - Still never run on an Android device. The glass shader and particles ran on desktop OpenGL (same GL Compatibility renderer); performance on low-end phones is unmeasured.
 - The new sounds were not listened to.
 - Reward balance (coin amounts, prices) is a first guess and has had no real players.
+
+## 7. Version 1.2.0 - restyle to the supplied art style guide
+
+The reference screenshot was used for style only (palette, shapes, type, layout rhythm); no artwork, name or logo was taken from it.
+
+| Element in the guide | Applied in DinoQueens |
+| --- | --- |
+| Deep purple / navy / teal cosmic backdrop with stars | Two generated gradient backdrops (`night` for menus and levels, `dusk` for the daily) replace the jungle and sky pictures in-game; 70 slow star particles drift over them |
+| Thin-bordered translucent cards with large radii | All panels, cards, dialogs and secondary buttons are dark-violet glass with a 3 px lavender rim |
+| Pastel lavender-to-sky gradient main button with dark text and a dark icon tile | One primary action per screen uses the gradient pill (PLAY / CONTINUE, NEXT LEVEL, TRY AGAIN, RESUME, CLAIM, ON toggles, current level) |
+| Clean geometric sans, heavy spaced capitals for titles | Fredoka replaced by Outfit (SIL OFL): weight 600 for text, weight 800 with letter spacing for headings; cartoon text outlines removed |
+| Hexagon level badge, XP numbers and bar, separate gear button | Home profile bar rebuilt the same way; Settings moved from the bottom bar to the gear |
+| Two large feature cards, then a row of four small cards | Missions and Daily cards (icon tile, title, status, gold reward pill or progress bar), then Levels, Dinos, Gift, Chest |
+| Lavender line icons, gold reward tags | Seven new line icons; reward amounts shown in gold pills |
+| Bright candy block colours | Board palette changed to violet, blue, cyan, teal, pink, coral, amber, lavender, lime |
+
+Kept on purpose: the dino characters, mascot, logo, the comic call-outs and coloured currency icons (coin, heart, star, flame), since they are the game's identity. The launcher icon, splash and store feature graphic still use the jungle art.
+
+### Testing for 1.2.0
+- Unit tests: 1,145 checks, 0 failures.
+- Play test, first run: 66 passed, 4 failed. All four were one mistake in the test script (it looked for the home-screen gear while on the collection screen), so Settings was not exercised.
+- Three small changes followed (test order fixed; coin icon on mission claim buttons kept in colour; Hint button tint changed), and the play test was run a second time to cover Settings: **70 checks, 0 failures**, no script errors. Log: `docs/playtest/playtest_log_1.2.0.txt`. Screenshots: `docs/playtest/v120_home_game.jpg`, `v120_menus.jpg`.
+- Section 4 and the 1.1.0 "not tested" list still apply: nothing has run on an Android device.

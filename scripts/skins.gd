@@ -36,7 +36,7 @@ func _ready() -> void:
 		grid.add_child(_card(d["id"], d["name"], UI.dino_tex(d["id"]), open, Save.requirement(d), selected == d["id"]))
 
 func _card(id: String, title: String, texture: Texture2D, open: bool, need: String, selected: bool) -> Button:
-	var color: Color = UI.GREEN if selected else (UI.CARD.lightened(0.12) if open else Color("3a3658"))
+	var color: Color = Color("b79cff") if selected else (UI.CARD.lightened(0.12) if open else Color("3a3658"))
 	var b := UI.button("", color, 36)
 	UI.restyle(b, color, 34)
 	b.custom_minimum_size = Vector2(320, 420)

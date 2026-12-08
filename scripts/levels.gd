@@ -70,7 +70,7 @@ func _level_button(lv: int, unlocked: int) -> Button:
 	var stars: int = Save.stars_for(lv)
 	var color: Color = UI.SLATE
 	if open:
-		color = UI.GREEN if lv == unlocked else UI.BLUE
+		color = UI.GREEN if lv == unlocked else UI.PURPLE
 	var b := UI.button("", color, 40)
 	UI.restyle(b, color, 28)
 	b.custom_minimum_size = Vector2(188, 196)
@@ -85,7 +85,7 @@ func _level_button(lv: int, unlocked: int) -> Button:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(box)
 	if open:
-		box.add_child(UI.label(str(lv), 60, Color.WHITE, 10))
+		box.add_child(UI.label(str(lv), 60, UI.INK if lv == unlocked else Color.WHITE))
 		var row := UI.hbox(2)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		for i in 3:

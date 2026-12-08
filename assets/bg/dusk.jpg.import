@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://blppcvyiddri0"
-path="res://.godot/imported/sky_blur.jpg-36472da0e49a8332f754990c57e38961.ctex"
+uid="uid://ckjw7tybunmxs"
+path="res://.godot/imported/dusk.jpg-275e1172930f57e8a81bb3242410d769.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/bg/sky_blur.jpg"
-dest_files=["res://.godot/imported/sky_blur.jpg-36472da0e49a8332f754990c57e38961.ctex"]
+source_file="res://assets/bg/dusk.jpg"
+dest_files=["res://.godot/imported/dusk.jpg-275e1172930f57e8a81bb3242410d769.ctex"]
 
 [params]
 

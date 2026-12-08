@@ -116,7 +116,7 @@ func run() -> void:
 	await shot("home")
 
 	# ---- level 1: marks, drag, wrong move, blocked move, win
-	check(await press("PLAY"), "PLAY button opens the game")
+	check(await press_node("PlayBtn"), "PLAY button opens the game")
 	check(app.screen_name == "game" and app.screen.board != null, "level 1 board is ready")
 	var b = app.screen.board
 	await shot("level1_start")
@@ -175,7 +175,7 @@ func run() -> void:
 	var t_paused: float = app.screen.elapsed
 	await wait(0.6)
 	check(is_equal_approx(app.screen.elapsed, t_paused), "timer stops while paused")
-	check(await press("Resume"), "resume closes the pause menu")
+	check(await press("RESUME"), "resume closes the pause menu")
 	await solve(b)
 	await wait(0.5)
 	await shot("level1_celebrate")
@@ -188,7 +188,7 @@ func run() -> void:
 	await shot("level1_win")
 
 	# ---- resume mid-level
-	check(await press("Next Level"), "Next Level opens level 2")
+	check(await press("NEXT LEVEL"), "Next Level opens level 2")
 	b = app.screen.board
 	await double_tap(b.puzzle.solution[0])
 	await wait(0.3)
@@ -198,11 +198,11 @@ func run() -> void:
 	check(app.has_modal() and Save.login_available(), "daily gift pops up on returning home")
 	await shot("daily_gift")
 	var coins_before: int = Save.geti("coins")
-	check(await press("Claim"), "Claim button pressed")
+	check(await press("CLAIM"), "Claim button pressed")
 	await wait(0.3)
 	check(Save.geti("coins") == coins_before + 30 and not Save.login_available() and not app.has_modal(), "day-1 gift pays 30 coins once")
 	await shot("home_after_gift")
-	await press("PLAY")
+	await press_node("PlayBtn")
 	b = app.screen.board
 	check(b.placed_count == 1, "in-progress level is restored after leaving")
 
@@ -240,7 +240,7 @@ func run() -> void:
 	await wait(1.4)
 	check(app.has_modal() and app.find_child("ContinueBtn", true, false) == null, "Continue is offered only once per attempt")
 	check(app.screen.session_wins == 0, "failing resets the session win streak")
-	check(await press("Try Again"), "Try Again restarts the level")
+	check(await press("TRY AGAIN"), "Try Again restarts the level")
 	check(app.screen.hearts == 3 and app.screen.board.placed_count == 0, "restart gives a clean board and 3 hearts")
 
 	# ---- every shipped level loads and its stored answer wins
@@ -271,7 +271,7 @@ func run() -> void:
 	# ---- daily
 	app.go("home")
 	await wait(0.4)
-	check(await press("Daily Puzzle"), "daily button opens the daily puzzle")
+	check(await press_node("DailyCard"), "daily card opens the daily puzzle")
 	var waited := 0.0
 	while app.screen.board == null and waited < 20.0:
 		await wait(0.2)
@@ -318,18 +318,21 @@ func run() -> void:
 	check(app.screen_name == "home" and not app.has_modal(), "missions dialog closes back to home")
 
 	# ---- menus
-	await press("Levels")
+	await press_node("LevelsCard")
 	await wait(0.6)
 	check(app.screen_name == "levels", "levels screen opens")
 	await shot("levels")
 	app.go_back()
 	await wait(0.4)
-	await press("Dinos")
+	await press_node("DinosCard")
 	await wait(0.5)
 	check(app.screen_name == "skins", "dino collection opens")
 	await shot("dinos")
-	app.go("settings")
+	app.go("home")
 	await wait(0.5)
+	await press_node("SettingsBtn")
+	await wait(0.5)
+	check(app.screen_name == "settings", "gear button opens settings")
 	await shot("settings")
 	check(await press("ON"), "a settings toggle responds")
 	check(Save.flag("sound") == false, "sound toggle persisted OFF")

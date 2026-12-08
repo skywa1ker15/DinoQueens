@@ -63,6 +63,8 @@ static func comic(parent: Control, pos: Vector2, text: String, fill: Color = Col
 	b.z_index = 30
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var l := UI.label(text, int(width * 0.15), Color.WHITE, 14)
+	l.add_theme_constant_override("outline_size", 14)
+	l.add_theme_color_override("font_outline_color", UI.INK)
 	l.size = b.size
 	b.add_child(l)
 	parent.add_child(b)
@@ -78,7 +80,9 @@ static func comic(parent: Control, pos: Vector2, text: String, fill: Color = Col
 	tw.tween_callback(b.queue_free)
 
 static func float_text(parent: Control, pos: Vector2, text: String, color: Color = Color("ffd23f"), size: int = 52) -> void:
-	var l := UI.label(text, size, color, 12)
+	var l := UI.label(text, size, color)
+	l.add_theme_constant_override("outline_size", 10)
+	l.add_theme_color_override("font_outline_color", UI.INK)
 	l.z_index = 30
 	parent.add_child(l)
 	l.reset_size()

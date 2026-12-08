@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cnfgfm6117iio"
-path="res://.godot/imported/jungle_blur.jpg-d051e07328d08ab765d5a19d27383719.ctex"
+uid="uid://bei0414jqpg75"
+path="res://.godot/imported/l_target.svg-a29c2afef7abde680528709edc53b1ef.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/bg/jungle_blur.jpg"
-dest_files=["res://.godot/imported/jungle_blur.jpg-d051e07328d08ab765d5a19d27383719.ctex"]
+source_file="res://assets/ui/l_target.svg"
+dest_files=["res://.godot/imported/l_target.svg-a29c2afef7abde680528709edc53b1ef.ctex"]
 
 [params]
 
@@ -38,3 +38,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
+svg/scale=1.0
+editor/scale_with_editor_scale=false
+editor/convert_colors_with_editor_theme=false

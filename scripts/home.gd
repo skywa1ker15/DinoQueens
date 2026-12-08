@@ -6,34 +6,40 @@ var app = null
 var args: Dictionary = {}
 
 func _ready() -> void:
-	var v := UI.vbox(18)
+	var v := UI.vbox(22)
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(v)
 
-	# ---- profile bar: level badge, title, XP progress, coins
+	# ---- profile bar (level hexagon, XP) + settings
 	var info: Array = Save.level_info()
-	var bar := UI.panel(UI.PANEL, 52, 18)
-	var bh := UI.hbox(18)
-	var badge := UI.panel(UI.GOLD, 56, 0)
-	badge.custom_minimum_size = Vector2(112, 112)
-	badge.add_child(UI.label(str(info[0]), 60, UI.INK))
-	bh.add_child(badge)
-	var mid := UI.vbox(8)
+	var top := UI.hbox(18)
+	var bar := UI.panel(UI.PANEL, 56, 20)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var bh := UI.hbox(22)
+	bh.add_child(UI.hex(str(info[0]), 116))
+	var mid := UI.vbox(12)
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mid.alignment = BoxContainer.ALIGNMENT_CENTER
-	var title := UI.label("Level %d  %s" % [info[0], Save.title()], 38)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	mid.add_child(title)
-	mid.add_child(UI.bar(float(info[1]), float(info[2]), Color("5ad1ff"), 24))
+	var line := UI.hbox(8)
+	var lvl := UI.label("LEVEL %d" % info[0], 34, Color.WHITE, 14)
+	lvl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lvl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	line.add_child(lvl)
+	line.add_child(UI.label("%d / %d XP" % [info[1], info[2]], 32, UI.CREAM))
+	mid.add_child(line)
+	mid.add_child(UI.bar(float(info[1]), float(info[2]), UI.GREEN, 18))
 	bh.add_child(mid)
-	var coins := UI.hbox(8)
-	coins.add_child(UI.image(UI.tex("coin"), 64))
-	coins.add_child(UI.label(str(Save.geti("coins")), 48, UI.GOLD, 8))
-	bh.add_child(coins)
 	bar.add_child(bh)
-	v.add_child(bar)
+	top.add_child(bar)
+	var gear := UI.icon_button(UI.tex("l_gear"), UI.CARD, 124)
+	gear.name = "SettingsBtn"
+	gear.add_theme_color_override("icon_normal_color", UI.LILAC)
+	gear.pressed.connect(func() -> void: app.go("settings"))
+	top.add_child(gear)
+	v.add_child(top)
 
-	var chips := UI.hbox(16)
+	var chips := UI.hbox(14)
+	chips.add_child(UI.chip("coin", str(Save.geti("coins"))))
 	chips.add_child(UI.chip("flame", str(Save.current_streak())))
 	chips.add_child(UI.chip("star", str(Save.total_stars())))
 	chips.add_child(UI.chip("bulb", str(Save.geti("hints"))))
@@ -41,10 +47,7 @@ func _ready() -> void:
 		chips.add_child(UI.chip("shield", str(Save.geti("freezes"))))
 	v.add_child(chips)
 
-	var logo := UI.image(load("res://assets/ui/logo.png"), 100)
-	logo.custom_minimum_size = Vector2(0, 300)
-	v.add_child(logo)
-
+	# ---- brand
 	var stage := Control.new()
 	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -53,77 +56,134 @@ func _ready() -> void:
 	mascot.set_anchors_preset(Control.PRESET_FULL_RECT)
 	stage.add_child(mascot)
 	var bob := create_tween().set_loops()
-	bob.tween_property(mascot, "position:y", -22.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	bob.tween_property(mascot, "position:y", 0.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	bob.tween_property(mascot, "position:y", -18.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	bob.tween_property(mascot, "position:y", 0.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var logo := UI.image(load("res://assets/ui/logo.png"), 100)
+	logo.custom_minimum_size = Vector2(0, 230)
+	v.add_child(logo)
+	var tag := UI.label("THINK  ·  PLACE  ·  ROAR", 30, UI.LILAC)
+	var tf := FontVariation.new()
+	tf.base_font = UI.font()
+	tf.spacing_glyph = 12
+	tag.add_theme_font_override("font", tf)
+	v.add_child(tag)
 
-	# ---- reward cards
-	var cards := UI.hbox(16)
-	var gift_ready: bool = Save.login_available()
-	cards.add_child(_card("GiftCard", "gift", "Daily Gift", "Claim now!" if gift_ready else "Tomorrow", gift_ready, func() -> void: app.show_login()))
-	var claimable: int = Save.missions_claimable()
-	cards.add_child(_card("MissionsCard", "target", "Missions", "%d ready!" % claimable if claimable > 0 else "%d/3 done" % Save.missions_done(), claimable > 0, func() -> void: app.show_missions()))
-	var left: int = Save.CHEST_EVERY - Save.geti("chest_prog")
-	cards.add_child(_card("ChestCard", "chest", "Chest", "%d more win%s" % [left, "" if left == 1 else "s"], false, func() -> void:
-		app.toast("Solve %d more puzzle%s to open the Treasure Chest." % [left, "" if left == 1 else "s"])))
-	v.add_child(cards)
-
+	# ---- primary action
 	var level: int = Save.geti("unlocked")
-	var play := UI.button("PLAY   Level %d" % level, UI.GREEN, 68, UI.tex("play"))
-	play.custom_minimum_size.y = 176
+	var resume: bool = Save.data["progress"].has("level:%d" % level)
+	var size_n: int = 9
+	if level <= app.levels.size():
+		size_n = int(app.levels[level - 1].get("n", 9))
+	var play := UI.button("", UI.GREEN, 60)
+	play.name = "PlayBtn"
+	play.custom_minimum_size.y = 216
+	var ph := UI.hbox(30)
+	ph.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ph.offset_left = 44
+	ph.offset_bottom = -8
+	ph.alignment = BoxContainer.ALIGNMENT_BEGIN
+	ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var knob := UI.panel(UI.INK, 40, 34)
+	knob.custom_minimum_size = Vector2(132, 132)
+	knob.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tri := UI.image(UI.tex("l_play"), 60)
+	tri.modulate = UI.LILAC
+	knob.add_child(tri)
+	ph.add_child(knob)
+	var pt := UI.vbox(0)
+	pt.alignment = BoxContainer.ALIGNMENT_CENTER
+	var big := UI.label("CONTINUE" if resume else "PLAY", 76, UI.INK, 14)
+	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	pt.add_child(big)
+	var small := UI.label("Level %d  ·  %dx%d" % [level, size_n, size_n], 38, Color("2c2a52"))
+	small.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	pt.add_child(small)
+	ph.add_child(pt)
+	play.add_child(ph)
 	play.pressed.connect(func() -> void: app.go("game", {"mode": "level", "level": level}))
 	v.add_child(play)
 
-	var done := Save.daily_done_today()
-	var daily_text := ("Daily solved in %s" % UI.fmt_time(Save.geti("daily_time"))) if done else ("Daily Puzzle  %s" % Save.today_label())
-	var daily := UI.button(daily_text, UI.BLUE, 52, UI.tex("check" if done else "calendar"))
-	daily.custom_minimum_size.y = 144
-	daily.pressed.connect(func() -> void: app.go("game", {"mode": "daily"}))
-	v.add_child(daily)
+	# ---- two feature cards
+	var row := UI.hbox(22)
+	var claimable: int = Save.missions_claimable()
+	var done_m: int = Save.missions_done()
+	var m_extra: Control = UI.pill("%d ready to claim" % claimable) if claimable > 0 else UI.bar(float(done_m), 3.0, UI.GREEN, 14)
+	row.add_child(_card("MissionsCard", "l_target", "Missions", "%d/3 done today" % done_m, m_extra, claimable > 0,
+		func() -> void: app.show_missions()))
+	var solved: bool = Save.daily_done_today()
+	var d_sub: String = ("Solved in %s" % UI.fmt_time(Save.geti("daily_time"))) if solved else Save.today_label()
+	var d_extra: Control = UI.pill("Streak %d" % Save.current_streak()) if solved else UI.pill("+30 coins")
+	row.add_child(_card("DailyCard", "l_calendar", "Daily", d_sub, d_extra, false,
+		func() -> void: app.go("game", {"mode": "daily"})))
+	v.add_child(row)
 
-	# ---- bottom navigation
-	var nav := UI.panel(UI.PANEL, 52, 14)
-	var row := UI.hbox(10)
-	for item in [["Levels", "star", "levels"], ["Dinos", "dino", "skins"], ["Settings", "gear", "settings"]]:
-		var b := Button.new()
-		b.text = item[0]
-		b.flat = true
-		b.focus_mode = Control.FOCUS_NONE
-		b.icon = UI.tex(item[1])
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		b.add_theme_constant_override("icon_max_width", 66)
-		b.add_theme_font_size_override("font_size", 34)
-		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		b.custom_minimum_size.y = 136
-		UI.springy(b)
-		var target: String = item[2]
-		b.pressed.connect(func() -> void:
-			Sfx.play("tap")
-			app.go(target))
-		row.add_child(b)
-	nav.add_child(row)
-	v.add_child(nav)
+	# ---- four small cards
+	var gift_ready: bool = Save.login_available()
+	var left: int = Save.CHEST_EVERY - Save.geti("chest_prog")
+	var owned := 0
+	for d in Save.DINOS:
+		if Save.is_unlocked(d):
+			owned += 1
+	var grid := UI.hbox(18)
+	grid.add_child(_mini("LevelsCard", "l_grid", "Levels", "%d/%d" % [mini(level - 1, app.levels.size()), app.levels.size()], false,
+		func() -> void: app.go("levels")))
+	grid.add_child(_mini("DinosCard", "dino", "Dinos", "%d/%d" % [owned, Save.DINOS.size()], false,
+		func() -> void: app.go("skins")))
+	grid.add_child(_mini("GiftCard", "l_gift", "Gift", "Claim!" if gift_ready else "Tomorrow", gift_ready,
+		func() -> void: app.show_login()))
+	grid.add_child(_mini("ChestCard", "l_chest", "Chest", "%d/%d" % [Save.geti("chest_prog"), Save.CHEST_EVERY], false,
+		func() -> void: app.toast("Solve %d more puzzle%s to open the Treasure Chest." % [left, "" if left == 1 else "s"])))
+	v.add_child(grid)
 
 	if args.get("ask_rate", false) and not Save.flag("rate_asked") and Save.geti("best_streak") >= 5:
 		app.ask_rating.call_deferred()
 	elif gift_ready and Save.geti("solved") > 0 and not args.get("quiet", false):
 		app.show_login.call_deferred()
 
-func _card(node_name: String, icon: String, title: String, sub: String, hot: bool, action: Callable) -> Button:
-	var b := UI.glass_button("", UI.GOLD.darkened(0.25) if hot else Color("2b2466"), 30)
+func _shell(node_name: String, height: int, hot: bool, action: Callable) -> Button:
+	var b := UI.button("", Color("3a2f7a") if hot else UI.CARD, 30)
+	UI.restyle(b, Color("3a2f7a") if hot else UI.CARD, 52)
 	b.name = node_name
-	b.custom_minimum_size = Vector2(0, 220)
+	b.custom_minimum_size = Vector2(0, height)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var box := UI.vbox(2)
+	b.pressed.connect(action)
+	if hot:
+		FX.pulse(b, 1.03, 0.6)
+	return b
+
+func _card(node_name: String, icon: String, title: String, sub: String, extra: Control, hot: bool, action: Callable) -> Button:
+	var b := _shell(node_name, 330, hot, action)
+	var m := MarginContainer.new()
+	m.set_anchors_preset(Control.PRESET_FULL_RECT)
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in ["left", "right", "top", "bottom"]:
+		m.add_theme_constant_override("margin_" + side, 34)
+	var box := UI.vbox(10)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(UI.tile(icon, 96))
+	var t := UI.label(title, 50, Color.WHITE, 14)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	box.add_child(t)
+	var s := UI.label(sub, 32, UI.CREAM)
+	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	box.add_child(s)
+	extra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(extra)
+	m.add_child(box)
+	b.add_child(m)
+	return b
+
+func _mini(node_name: String, icon: String, title: String, sub: String, hot: bool, action: Callable) -> Button:
+	var b := _shell(node_name, 216, hot, action)
+	var box := UI.vbox(6)
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(UI.image(UI.tex(icon), 92))
-	box.add_child(UI.label(title, 36, Color.WHITE, 8))
-	box.add_child(UI.label(sub, 30, UI.GOLD if hot else UI.CREAM, 6))
+	var im := UI.image(UI.tex(icon), 68)
+	im.modulate = UI.LILAC
+	box.add_child(im)
+	box.add_child(UI.label(title, 36))
+	box.add_child(UI.label(sub, 30, UI.GOLD if hot else UI.CREAM))
 	b.add_child(box)
-	b.pressed.connect(action)
-	if hot:
-		FX.pulse(b, 1.04, 0.55)
 	return b

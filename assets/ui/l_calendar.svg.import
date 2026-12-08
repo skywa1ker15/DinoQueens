@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://crwblh4do22o3"
-path="res://.godot/imported/sky.jpg-b03e780b78ad991ef9014477896e45bb.ctex"
+uid="uid://bv0015sqpw2v4"
+path="res://.godot/imported/l_calendar.svg-c959c46ff69a9c64068843f82edb9c23.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/bg/sky.jpg"
-dest_files=["res://.godot/imported/sky.jpg-b03e780b78ad991ef9014477896e45bb.ctex"]
+source_file="res://assets/ui/l_calendar.svg"
+dest_files=["res://.godot/imported/l_calendar.svg-c959c46ff69a9c64068843f82edb9c23.ctex"]
 
 [params]
 
@@ -38,3 +38,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
+svg/scale=1.0
+editor/scale_with_editor_scale=false
+editor/convert_colors_with_editor_theme=false

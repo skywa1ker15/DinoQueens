@@ -22,14 +22,13 @@ var _modals: Array = []
 var _toast: PanelContainer = null
 var _bgs := {}
 var _motes: CPUParticles2D
-var _bg_name: String = "jungle"
+var _bg_name: String = "night"
 
 func _ready() -> void:
 	theme = Theme.new()
 	theme.default_font = UI.font()
 	theme.default_font_size = 44
-	_bgs = {"jungle": load("res://assets/bg/jungle.jpg"), "sky": load("res://assets/bg/sky.jpg"),
-		"jungle_blur": load("res://assets/bg/jungle_blur.jpg"), "sky_blur": load("res://assets/bg/sky_blur.jpg")}
+	_bgs = {"night": load("res://assets/bg/night.jpg"), "dusk": load("res://assets/bg/dusk.jpg")}
 	_bg = TextureRect.new()
 	_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -43,20 +42,20 @@ func _ready() -> void:
 	add_child(shade)
 	_motes = CPUParticles2D.new()   # slow drifting light motes behind the UI
 	_motes.texture = UI.dot()
-	_motes.amount = 22
+	_motes.amount = 70
 	_motes.lifetime = 9.0
 	_motes.preprocess = 9.0
 	_motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
 	_motes.direction = Vector2(0.3, -1)
 	_motes.spread = 25.0
 	_motes.gravity = Vector2.ZERO
-	_motes.initial_velocity_min = 18.0
-	_motes.initial_velocity_max = 46.0
-	_motes.scale_amount_min = 0.25
-	_motes.scale_amount_max = 0.8
+	_motes.initial_velocity_min = 6.0
+	_motes.initial_velocity_max = 22.0
+	_motes.scale_amount_min = 0.08
+	_motes.scale_amount_max = 0.3
 	var fade := Gradient.new()
 	fade.offsets = PackedFloat32Array([0.0, 0.25, 0.75, 1.0])
-	fade.colors = PackedColorArray([Color(1, 1, 0.8, 0), Color(1, 1, 0.8, 0.5), Color(1, 1, 0.8, 0.5), Color(1, 1, 0.8, 0)])
+	fade.colors = PackedColorArray([Color(0.8, 0.88, 1, 0), Color(0.8, 0.88, 1, 0.9), Color(0.8, 0.88, 1, 0.9), Color(0.8, 0.88, 1, 0)])
 	_motes.color_ramp = fade
 	add_child(_motes)
 	_holder = MarginContainer.new()
@@ -106,7 +105,7 @@ func _sync_backdrop() -> void:
 	var ta := float(tex.get_width()) / float(tex.get_height())
 	var va := view.x / maxf(view.y, 1.0)
 	var cover := Vector2(va / ta, 1.0) if va < ta else Vector2(1.0, ta / va)
-	UI.set_backdrop(_bgs[_bg_name + "_blur"], cover)
+	UI.set_backdrop(tex, cover)
 
 func go(target: String, args: Dictionary = {}) -> void:
 	close_all_modals()
@@ -115,7 +114,7 @@ func go(target: String, args: Dictionary = {}) -> void:
 	screen.app = self
 	screen.args = args
 	screen_name = target
-	_bg_name = "sky" if (target == "game" and args.get("mode", "") == "daily") else "jungle"
+	_bg_name = "dusk" if (target == "game" and args.get("mode", "") == "daily") else "night"
 	_bg.texture = _bgs[_bg_name]
 	if old != null:
 		Sfx.play("whoosh", 1.0)
@@ -193,7 +192,7 @@ func toast(text: String) -> void:
 	tw.tween_callback(t.queue_free)
 
 func _modal_title(text: String) -> Label:
-	return UI.label(text, 68, UI.GOLD, 14)
+	return UI.label(text, 64, Color.WHITE, 14)
 
 func show_howto() -> void:
 	var v := UI.vbox(22)
@@ -301,7 +300,7 @@ func show_login() -> void:
 		var r: Dictionary = Save.LOGIN_REWARDS[i]
 		var today_tile: bool = avail and i == idx
 		var got: bool = i < idx
-		var tile := UI.panel(UI.GOLD.darkened(0.1) if today_tile else Color(1, 1, 1, 0.1 if got else 0.18), 28, 12)
+		var tile := UI.panel(Color("cdbcff") if today_tile else Color(0.77, 0.71, 1.0, 0.08 if got else 0.16), 28, 12)
 		tile.custom_minimum_size = Vector2(180, 200)
 		var tv := UI.vbox(4)
 		tv.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -315,7 +314,7 @@ func show_login() -> void:
 	center.add_child(grid)
 	v.add_child(center)
 	if avail:
-		var claim := UI.button("Claim", UI.GREEN, 60, UI.tex("gift"))
+		var claim := UI.button("CLAIM", UI.GREEN, 60, UI.tex("l_gift"))
 		claim.custom_minimum_size.y = 160
 		claim.pressed.connect(func() -> void:
 			var reward: Dictionary = Save.claim_login()
@@ -335,7 +334,7 @@ func show_missions() -> void:
 	var list: Array = Save.missions()
 	for i in list.size():
 		var m: Dictionary = list[i]
-		var row := UI.panel(Color(1, 1, 1, 0.12), 30, 20)
+		var row := UI.panel(Color(0.77, 0.71, 1.0, 0.12), 30, 20)
 		var h := UI.hbox(16)
 		var col := UI.vbox(8)
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -350,6 +349,8 @@ func show_missions() -> void:
 		else:
 			var b := UI.button("%d" % m["coins"], UI.GREEN if ready else UI.SLATE, 44, UI.tex("coin"))
 			b.name = "Claim%d" % i
+			for c in ["icon_normal_color", "icon_hover_color", "icon_pressed_color"]:
+				b.add_theme_color_override(c, Color.WHITE)   # keep the coin in colour
 			b.disabled = not ready
 			b.custom_minimum_size = Vector2(230, 120)
 			b.pressed.connect(func() -> void:
@@ -364,7 +365,7 @@ func show_missions() -> void:
 		row.add_child(h)
 		v.add_child(row)
 	var bonus := UI.hbox(14)
-	bonus.add_child(UI.image(UI.tex("chest"), 70))
+	bonus.add_child(UI.image(UI.tex("chest"), 60))
 	bonus.add_child(UI.label("Finish all 3 for a Treasure Chest", 36, UI.CREAM))
 	v.add_child(bonus)
 	v.add_child(UI.label("New missions every day", 30, Color(1, 1, 1, 0.7)))

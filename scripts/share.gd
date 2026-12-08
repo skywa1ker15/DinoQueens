@@ -17,7 +17,7 @@ static func build_card(app: Control, puzzle, textures: Array, title: String, lin
 	root.size = Vector2(1080, 1350)
 	vp.add_child(root)
 	var bg := TextureRect.new()
-	bg.texture = load("res://assets/bg/jungle.jpg")
+	bg.texture = load("res://assets/bg/night.jpg")
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg.size = root.size
