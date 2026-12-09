@@ -39,6 +39,30 @@ void fragment() {
 }
 """
 
+const BOARD_THEMES := [
+	{"id": "candy", "name": "Candy", "price": 0, "colors": ["8b5cf6", "5b8dff", "38c6f4", "2fd9c0", "ff5fb0", "ff7a59", "ffb93d", "c9b8ff", "9be564"]},
+	{"id": "pastel", "name": "Pastel", "price": 150, "colors": ["b8a7ff", "a7c7ff", "a5e8ff", "a8f0d8", "ffb3d9", "ffc2ad", "ffe0a3", "e6dcff", "cdf5a6"]},
+	{"id": "neon", "name": "Neon", "price": 250, "colors": ["a855f7", "3b82f6", "06e5ff", "00f5a0", "ff2d95", "ff5c33", "ffd60a", "e0e7ff", "aaff00"]},
+	{"id": "sunset", "name": "Sunset", "price": 300, "colors": ["6d28d9", "e11d48", "fb923c", "fde047", "f9a8d4", "38bdf8", "14b8a6", "f5f5f4", "a3e635"]},
+	{"id": "jungle", "name": "Jungle", "price": 300, "colors": ["15803d", "84cc16", "facc15", "f97316", "0ea5e9", "a16207", "f472b6", "ecfccb", "14b8a6"]},
+]
+
+## Colours of a board theme (the selected one when `id` is empty).
+static func palette(id: String = "") -> Array:
+	if id == "":
+		id = str(Save.data.get("board_theme", "candy"))
+	if not _palettes.has(id):
+		var src: Dictionary = BOARD_THEMES[0]
+		for t in BOARD_THEMES:
+			if t["id"] == id:
+				src = t
+		var out: Array = []
+		for c in src["colors"]:
+			out.append(Color(str(c)))
+		_palettes[id] = out
+	return _palettes[id]
+
+static var _palettes := {}
 static var _font: Font = null
 static var _title_font: Font = null
 static var _shader: Shader = null

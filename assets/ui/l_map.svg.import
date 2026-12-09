@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b03ybbl8xf6h3"
-path="res://.godot/imported/05_levels.png-dcd73672744452a7a5285b5e84e993ea.ctex"
+uid="uid://b57wjmtp61jg0"
+path="res://.godot/imported/l_map.svg-1405007deb8e32fccf12c76d0141427e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://store/screenshots/05_levels.png"
-dest_files=["res://.godot/imported/05_levels.png-dcd73672744452a7a5285b5e84e993ea.ctex"]
+source_file="res://assets/ui/l_map.svg"
+dest_files=["res://.godot/imported/l_map.svg-1405007deb8e32fccf12c76d0141427e.ctex"]
 
 [params]
 
@@ -38,3 +38,6 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
+svg/scale=1.0
+editor/scale_with_editor_scale=false
+editor/convert_colors_with_editor_theme=false

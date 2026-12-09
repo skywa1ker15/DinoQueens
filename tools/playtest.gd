@@ -114,6 +114,12 @@ func run() -> void:
 	check(await press("Got it"), "how-to modal closes with its button")
 	check(not app.has_modal(), "no modal left on home")
 	await shot("home")
+	var walker = app.find_child("Walker0", true, false)
+	check(walker != null and app.find_child("EventPill", true, false) != null, "home shows a wandering dino and today's event")
+	if walker != null:
+		await tap(walker._pic.global_position + walker._pic.size * 0.5)
+		await wait(0.1)
+		check(walker._jump > 0.0, "tapping a home dino makes it jump")
 
 	# ---- level 1: marks, drag, wrong move, blocked move, win
 	check(await press_node("PlayBtn"), "PLAY button opens the game")
@@ -150,6 +156,7 @@ func run() -> void:
 	var first: int = b.puzzle.solution[0]
 	await double_tap(first)
 	check(b.dinos[first] == 1 and b.placed_count == 1, "double-tap places a correct dino")
+	check(b._sprites[first].material is ShaderMaterial, "placed dinos run the idle animation")
 	var autos := 0
 	for i in b.n * b.n:
 		if b.marks[i] == 2: autos += 1
@@ -320,14 +327,58 @@ func run() -> void:
 	# ---- menus
 	await press_node("LevelsCard")
 	await wait(0.6)
-	check(app.screen_name == "levels", "levels screen opens")
-	await shot("levels")
-	app.go_back()
+	check(app.screen_name == "levels", "world map opens")
+	var map = app.screen
+	check(map.find_child("Avatar", true, false) != null and map.find_child("Stop130", true, false) != null, "map shows the current stop and the player's dino")
+	check(map.find_child("Stop131", true, false).disabled and not map.find_child("Stop129", true, false).disabled, "stops beyond the current level are locked")
+	await shot("map_sky")
+	map.focus_level(100)
+	await wait(0.3)
+	await shot("map_cave")
+	map.focus_level(62)
+	await wait(0.3)
+	await shot("map_volcano")
+	map.focus_level(36)
+	await wait(0.3)
+	await shot("map_forest")
+	map.focus_level(10)
+	await wait(0.3)
+	coins_before = Save.geti("coins")
+	check(Save.map_chest_state(1) == "ready", "treasure stop after level 10 is ready")
+	await press_node("Treasure1")
+	check(Save.geti("coins") >= coins_before + 80 and Save.map_chest_state(1) == "claimed", "map treasure pays out")
+	coins_before = Save.geti("coins")
+	await press_node("Treasure1")
+	check(Save.geti("coins") == coins_before, "a map treasure pays only once")
+	await shot("map_meadow")
+	await press_node("Stop10")
+	await wait(0.5)
+	check(app.screen_name == "game" and app.screen.level == 10 and app._bg_name == "meadow", "tapping a stop opens that level with its location backdrop")
+	app.go("home")
 	await wait(0.4)
 	await press_node("DinosCard")
 	await wait(0.5)
-	check(app.screen_name == "skins", "dino collection opens")
-	await shot("dinos")
+	check(app.screen_name == "skins", "customize screen opens")
+	await shot("customize")
+	Save.data["coins"] = 500
+	await press_node("Theme_neon")
+	check(app.has_modal(), "buying a theme asks for confirmation")
+	await press("Buy")
+	await wait(0.4)
+	check(Save.owns_theme("neon") and Save.data["board_theme"] == "neon" and Save.geti("coins") == 250, "board theme bought for 250 coins and selected")
+	var drop = app.screen.find_child("Backdrop_volcano", true, false)
+	app.screen.find_children("*", "ScrollContainer", true, false)[0].ensure_control_visible(drop)
+	await wait(0.3)
+	await press_node("Backdrop_volcano")
+	await wait(0.4)
+	check(Save.data["backdrop"] == "volcano" and app._bg_name == "volcano", "an unlocked backdrop can be selected")
+	await shot("customize_backdrops")
+	app.go("game", {"mode": "level", "level": 129})
+	await wait(0.6)
+	check(app._bg_name == "volcano", "chosen backdrop overrides the map location")
+	await shot("theme_neon_volcano")
+	Save.data["backdrop"] = "auto"
+	Save.data["board_theme"] = "candy"
 	app.go("home")
 	await wait(0.5)
 	await press_node("SettingsBtn")
@@ -374,7 +425,7 @@ func run() -> void:
 	var r2: Dictionary = Save.claim_mission(1)
 	var r3: Dictionary = Save.claim_mission(2)
 	check(not r1.has("chest") and not r2.has("chest") and r3.has("chest") and Save.claim_mission(2).is_empty(), "finishing all three missions opens one bonus chest")
-	Save.data["chest_prog"] = Save.CHEST_EVERY - 1
+	Save.data["chest_prog"] = Save.chest_every() - 1
 	coins_before = Save.geti("coins")
 	var chest: Dictionary = Save.add_solve()
 	check(int(chest.get("coins", 0)) >= 80 and Save.geti("chest_prog") == 0 and Save.geti("coins") == coins_before + int(chest["coins"]), "every 5th solve opens a treasure chest")
@@ -383,6 +434,19 @@ func run() -> void:
 	check(Save.add_xp(100) == 1 and int(Save.level_info()[0]) == 2 and Save.geti("hints") == 1, "levelling up pays a hint and coins")
 	Save.data["coins"] = 10
 	check(not Save.spend(40) and Save.geti("coins") == 10, "coins cannot go negative")
+
+	# ---- map, event and theme rules (pure logic)
+	var ev_ok := true
+	for e in Save.EVENTS:
+		if float(e["coins"]) < 1.0 or float(e["xp"]) < 1.0 or int(e["chest"]) < 2:
+			ev_ok = false
+	check(ev_ok and Save.EVENTS.size() == 7 and Save.chest_every() == int(Save.event()["chest"]), "every weekday has a valid event")
+	check(Save.world_of(1)["bg"] == "meadow" and Save.world_of(56)["bg"] == "volcano" and Save.world_of(999)["bg"] == "sky", "levels map to their locations")
+	Save.data["unlocked"] = 5
+	check(not Save.backdrop_unlocked("sky") and Save.backdrop_unlocked("meadow") and Save.map_chest_state(2) == "locked", "later backdrops and treasures stay locked")
+	Save.data["coins"] = 10
+	check(not Save.pick_theme("sunset", 300) and not Save.owns_theme("sunset"), "a theme cannot be bought without enough coins")
+	Save.data["unlocked"] = 130
 
 	# ---- persistence round trip
 	Save.flush()

@@ -241,11 +241,11 @@ func _on_placed(cell: int, by_hint: bool = false) -> void:
 	Sfx.buzz(25)
 	Save.mission_event("dinos", 1)
 	var at := _local(cell)
-	var tint: Color = UI.PALETTE[int(puzzle.colors[puzzle.regions[cell]]) % UI.PALETTE.size()]
+	var tint: Color = UI.palette()[int(puzzle.colors[puzzle.regions[cell]]) % UI.palette().size()]
 	FX.burst(self, at, [Color.WHITE, tint, UI.GOLD], 18, 560.0)
 	if combo >= 2 and not by_hint:
 		var word: String = CALLOUTS[mini(combo - 2, CALLOUTS.size() - 1)]
-		FX.comic(self, at - Vector2(0, 150), "%s\nx%d" % [word, combo], UI.PALETTE[(combo + 2) % UI.PALETTE.size()].darkened(0.1))
+		FX.comic(self, at - Vector2(0, 150), "%s\nx%d" % [word, combo], UI.palette()[(combo + 2) % UI.palette().size()].darkened(0.1))
 		Sfx.play("pop", 0.9 + 0.08 * mini(combo, 8))
 	if _buddy != null and board.placed_count < puzzle.n:
 		_buddy.cheer(CHEERS[randi() % CHEERS.size()] if (combo >= 2 or by_hint) else "")
@@ -310,6 +310,9 @@ func _win() -> void:
 	session_wins += 1
 	var coins: int = int(round((10 + 2 * puzzle.n + 5 * stars + 2 * max_combo + (30 if mode == "daily" else 0)) * mult))
 	var xp: int = 20 + 5 * puzzle.n + 5 * stars
+	var ev: Dictionary = Save.event()
+	coins = int(round(coins * float(ev["coins"])))
+	xp = int(round(xp * float(ev["xp"])))
 	if replay:
 		coins = maxi(3, coins / 4)
 		xp = xp / 4
@@ -382,6 +385,9 @@ func _show_win(stars: int, secs: int, info: Dictionary, unlocks: Array) -> void:
 	var mult: float = info["mult"]
 	cr.add_child(UI.label("+%d coins" % info["coins"] + ("   (streak x%.1f)" % mult if mult > 1.0 else ""), 44, UI.GOLD))
 	lv.add_child(cr)
+	var ev: Dictionary = Save.event()
+	if float(ev["coins"]) > 1.0 or float(ev["xp"]) > 1.0:
+		lv.add_child(UI.label("%s event: %s" % [ev["name"], ev["text"]], 30, UI.LILAC))
 	var xr := UI.hbox(12)
 	xr.add_child(UI.image(UI.tex("bolt"), 56))
 	var pl: Array = Save.level_info()
@@ -394,10 +400,10 @@ func _show_win(stars: int, secs: int, info: Dictionary, unlocks: Array) -> void:
 	var chr := UI.hbox(12)
 	chr.add_child(UI.image(UI.tex("chest"), 64))
 	if chest.is_empty():
-		var cb := UI.bar(float(Save.geti("chest_prog")), float(Save.CHEST_EVERY), UI.GOLD, 22)
+		var cb := UI.bar(float(Save.geti("chest_prog")), float(Save.chest_every()), UI.GOLD, 22)
 		cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		chr.add_child(cb)
-		chr.add_child(UI.label("%d/%d" % [Save.geti("chest_prog"), Save.CHEST_EVERY], 36, UI.CREAM))
+		chr.add_child(UI.label("%d/%d" % [Save.geti("chest_prog"), Save.chest_every()], 36, UI.CREAM))
 	else:
 		chr.add_child(UI.label("Chest opened!  %s" % Save.describe(chest), 36, UI.GOLD))
 	lv.add_child(chr)

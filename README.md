@@ -11,6 +11,8 @@ Place one dino in every row, column and colour region; dinos may never touch, ev
 - Streaks with Streak Shields, 11 collectible dinos, colour-blind pattern mode, share card
 - Dark cosmic glass UI (Outfit font, gradient primary button, line icons), combo call-outs, a reacting buddy dino, particle effects
 - Rewards: coins, XP levels and titles, 7-day Daily Gift, daily missions, treasure chests, session win-streak bonus
+- Animated dinos (idle shader, walking dinos on home), scrolling world map with five locations, treasure stops and weekday events
+- Customize screen: board colour themes, backdrops, dino team
 - Fully offline, no ads, no analytics, one normal permission (`VIBRATE`)
 
 ## Layout
@@ -20,7 +22,8 @@ Place one dino in every row, column and colour region; dinos may never touch, ev
 | `scripts/board.gd` | Board rendering and touch handling |
 | `scripts/game.gd`, `home.gd`, `levels.gd`, `skins.gd`, `settings.gd`, `main.gd` | Screens and app shell |
 | `scripts/save.gd`, `sfx.gd`, `share.gd`, `ui.gd` | Persistence and rewards, audio/haptics, share sheet, styling and glass shader |
-| `scripts/fx.gd`, `buddy.gd` | One-shot effects and the companion dino |
+| `scripts/fx.gd`, `buddy.gd`, `anim.gd` | One-shot effects, the companion dino, dino idle shader and walkers |
+| `scripts/levels.gd`, `skins.gd` | World map and Customize screens |
 | `data/levels.json` | Shipped levels (built by `tools/gen_levels.gd`) |
 | `tools/` | Asset, style (`build_style.py`), audio and level builders, unit tests, automated play test, Android build script |
 | `art_source/` | Original artwork the sprites and backgrounds are cut from |

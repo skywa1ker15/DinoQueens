@@ -4,6 +4,9 @@ extends Control
 
 const UI = preload("res://scripts/ui.gd")
 
+const Anim = preload("res://scripts/anim.gd")
+var _pal: Array = []
+
 signal placed(cell: int)
 signal wrong(cell: int)
 signal blocked(cell: int)
@@ -42,6 +45,7 @@ var _drag_last: int = -1
 var _styles := {}
 
 func setup(p, region_textures: Array) -> void:
+	_pal = UI.palette()
 	puzzle = p
 	n = p.n
 	textures = region_textures
@@ -198,6 +202,7 @@ func place_dino(cell: int, animate: bool, glow: bool = false) -> void:
 	s.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	s.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Anim.idle(s, 0.035, 0.03)
 	_layer.add_child(s)
 	_sprites[cell] = s
 	_fit_sprite(s, cell)
@@ -370,7 +375,7 @@ func _draw() -> void:
 	# joins between tiles of the same region, so each region reads as one shape
 	for i in n * n:
 		var rect := cell_rect(i)
-		var col: Color = UI.PALETTE[puzzle.colors[puzzle.regions[i]]]
+		var col: Color = _pal[puzzle.colors[puzzle.regions[i]] % _pal.size()]
 		var join := col.darkened(0.2)
 		if i % n < n - 1 and puzzle.regions[i + 1] == puzzle.regions[i]:
 			draw_rect(Rect2(rect.end.x - gap - radius, rect.position.y + gap, (gap + radius) * 2.0, cs - gap * 2.0), join)
@@ -378,7 +383,7 @@ func _draw() -> void:
 			draw_rect(Rect2(rect.position.x + gap, rect.end.y - gap - radius, cs - gap * 2.0, (gap + radius) * 2.0), join)
 	for i in n * n:
 		var rect := cell_rect(i).grow(-gap)
-		var col: Color = UI.PALETTE[puzzle.colors[puzzle.regions[i]]]
+		var col: Color = _pal[puzzle.colors[puzzle.regions[i]] % _pal.size()]
 		draw_style_box(_style(col.darkened(0.24), radius), rect)
 		var top := Rect2(rect.position, Vector2(rect.size.x, rect.size.y - lift))
 		draw_style_box(_style(col, radius), top)

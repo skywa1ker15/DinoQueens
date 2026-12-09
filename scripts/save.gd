@@ -31,6 +31,26 @@ const MISSION_POOL := [
 ]
 const TITLES := ["Hatchling", "Egg Hunter", "Trail Finder", "Fern Scout", "Dino Wrangler", "Fossil Sage", "Jungle Royal", "Dino Queen"]
 const CHEST_EVERY := 5
+## Map locations. "bg" is the backdrop that unlocks when the location is reached.
+const WORLDS := [
+	{"name": "Hatchling Meadow", "from": 1, "to": 30, "n": 5, "bg": "meadow", "color": "4ade80"},
+	{"name": "Fern Forest", "from": 31, "to": 55, "n": 6, "bg": "forest", "color": "22c58b"},
+	{"name": "Volcano Ridge", "from": 56, "to": 80, "n": 7, "bg": "volcano", "color": "ff7a59"},
+	{"name": "Crystal Cave", "from": 81, "to": 120, "n": 8, "bg": "cave", "color": "5bd0ff"},
+	{"name": "Sky Islands", "from": 121, "to": 150, "n": 9, "bg": "sky", "color": "c9b8ff"},
+]
+const BACKDROPS := [["auto", "Follow the map"], ["night", "Night"], ["dusk", "Dusk"], ["meadow", "Meadow"],
+	["forest", "Forest"], ["volcano", "Volcano"], ["cave", "Crystal Cave"], ["sky", "Sky Islands"]]
+## One event per weekday (0 = Sunday). Works offline, same for everyone.
+const EVENTS := [
+	{"name": "Dino Party", "text": "Double coins on every win", "coins": 2.0, "xp": 1.0, "chest": 5},
+	{"name": "Brain Boost", "text": "Double XP on every win", "coins": 1.0, "xp": 2.0, "chest": 5},
+	{"name": "Treasure Trail", "text": "Chest every 3 wins", "coins": 1.0, "xp": 1.0, "chest": 3},
+	{"name": "Coin Rush", "text": "+50% coins on every win", "coins": 1.5, "xp": 1.0, "chest": 5},
+	{"name": "Brain Boost", "text": "Double XP on every win", "coins": 1.0, "xp": 2.0, "chest": 5},
+	{"name": "Treasure Trail", "text": "Chest every 3 wins", "coins": 1.0, "xp": 1.0, "chest": 3},
+	{"name": "Dino Party", "text": "Double coins on every win", "coins": 2.0, "xp": 1.0, "chest": 5},
+]
 const HINT_PRICE := 40
 const CONTINUE_PRICE := 60
 
@@ -44,6 +64,7 @@ func _defaults() -> Dictionary:
 		"dailies": 0, "freezes": 0, "rate_asked": false, "seen_howto": false,
 		"progress": {}, "known": ["trex"], "daily_cache": {},
 		"coins": 100, "xp": 0, "login_day": 0, "login_idx": 0, "missions": {}, "chest_prog": 0, "solved": 0,
+		"board_theme": "candy", "owned_themes": ["candy"], "backdrop": "auto", "map_chests": [],
 	}
 
 func _ready() -> void:
@@ -346,8 +367,59 @@ func open_chest() -> Dictionary:
 func add_solve() -> Dictionary:
 	data["solved"] = geti("solved") + 1
 	data["chest_prog"] = geti("chest_prog") + 1
-	if geti("chest_prog") >= CHEST_EVERY:
+	if geti("chest_prog") >= chest_every():
 		data["chest_prog"] = 0
 		return open_chest()
 	flush()
 	return {}
+
+# ------------------------------------------------------ map, events, themes
+
+func event() -> Dictionary:
+	return EVENTS[weekday() % EVENTS.size()]
+
+func chest_every() -> int:
+	return int(event()["chest"])
+
+func world_of(level: int) -> Dictionary:
+	for w in WORLDS:
+		if level <= int(w["to"]):
+			return w
+	return WORLDS[WORLDS.size() - 1]
+
+func backdrop_unlocked(id: String) -> bool:
+	for w in WORLDS:
+		if w["bg"] == id:
+			return geti("unlocked") >= int(w["from"])
+	return true
+
+func backdrop_need(id: String) -> String:
+	for w in WORLDS:
+		if w["bg"] == id:
+			return "Reach %s" % w["name"]
+	return ""
+
+func owns_theme(id: String) -> bool:
+	return data["owned_themes"].has(id)
+
+## Buys (if needed) and selects a board theme. Returns false when coins are short.
+func pick_theme(id: String, price: int) -> bool:
+	if not owns_theme(id):
+		if not spend(price):
+			return false
+		data["owned_themes"].append(id)
+	data["board_theme"] = id
+	flush()
+	return true
+
+## Treasure stop after every 10th level on the map; each pays out once.
+func map_chest_state(k: int) -> String:
+	if data["map_chests"].has(str(k)):
+		return "claimed"
+	return "ready" if geti("unlocked") > k * 10 else "locked"
+
+func claim_map_chest(k: int) -> Dictionary:
+	if map_chest_state(k) != "ready":
+		return {}
+	data["map_chests"].append(str(k))
+	return open_chest()

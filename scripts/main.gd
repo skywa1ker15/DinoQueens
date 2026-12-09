@@ -28,7 +28,9 @@ func _ready() -> void:
 	theme = Theme.new()
 	theme.default_font = UI.font()
 	theme.default_font_size = 44
-	_bgs = {"night": load("res://assets/bg/night.jpg"), "dusk": load("res://assets/bg/dusk.jpg")}
+	for b in Save.BACKDROPS:
+		if b[0] != "auto":
+			_bgs[b[0]] = load("res://assets/bg/%s.jpg" % b[0])
 	_bg = TextureRect.new()
 	_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -114,7 +116,11 @@ func go(target: String, args: Dictionary = {}) -> void:
 	screen.app = self
 	screen.args = args
 	screen_name = target
-	_bg_name = "dusk" if (target == "game" and args.get("mode", "") == "daily") else "night"
+	_bg_name = str(Save.data.get("backdrop", "auto"))
+	if _bg_name == "auto" or not _bgs.has(_bg_name) or not Save.backdrop_unlocked(_bg_name):
+		_bg_name = "night"
+		if target == "game":
+			_bg_name = "dusk" if args.get("mode", "") == "daily" else str(Save.world_of(int(args.get("level", 1)))["bg"])
 	_bg.texture = _bgs[_bg_name]
 	if old != null:
 		Sfx.play("whoosh", 1.0)

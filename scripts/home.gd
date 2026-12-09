@@ -1,6 +1,7 @@
 extends Control
 const UI = preload("res://scripts/ui.gd")
 const FX = preload("res://scripts/fx.gd")
+const Anim = preload("res://scripts/anim.gd")
 
 var app = null
 var args: Dictionary = {}
@@ -43,9 +44,14 @@ func _ready() -> void:
 	chips.add_child(UI.chip("flame", str(Save.current_streak())))
 	chips.add_child(UI.chip("star", str(Save.total_stars())))
 	chips.add_child(UI.chip("bulb", str(Save.geti("hints"))))
+	var ev: Dictionary = Save.event()
+	var evp := UI.pill("%s  ·  %s" % [ev["name"], ev["text"]], 28)
+	evp.name = "EventPill"
+	evp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	if Save.geti("freezes") > 0:
 		chips.add_child(UI.chip("shield", str(Save.geti("freezes"))))
 	v.add_child(chips)
+	v.add_child(evp)
 
 	# ---- brand
 	var stage := Control.new()
@@ -55,9 +61,20 @@ func _ready() -> void:
 	var mascot := UI.image(load("res://assets/ui/mascot.png"), 100)
 	mascot.set_anchors_preset(Control.PRESET_FULL_RECT)
 	stage.add_child(mascot)
+	Anim.idle(mascot, 0.03, 0.025, 1.8)
 	var bob := create_tween().set_loops()
-	bob.tween_property(mascot, "position:y", -18.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	bob.tween_property(mascot, "position:y", 0.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	bob.tween_interval(3.2)
+	bob.tween_property(mascot, "position:y", -46.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	bob.tween_property(mascot, "position:y", 0.0, 0.34).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	# team dinos wander along the bottom of the stage; tap one to make it jump
+	var team: Array = Save.team()
+	team.shuffle()
+	for i in mini(3, team.size()):
+		var w = Anim.Walker.new()
+		w.name = "Walker%d" % i
+		w.texture = UI.dino_tex(team[i])
+		w.start = 0.15 + 0.35 * i
+		stage.add_child(w)
 	var logo := UI.image(load("res://assets/ui/logo.png"), 100)
 	logo.custom_minimum_size = Vector2(0, 230)
 	v.add_child(logo)
@@ -120,19 +137,19 @@ func _ready() -> void:
 
 	# ---- four small cards
 	var gift_ready: bool = Save.login_available()
-	var left: int = Save.CHEST_EVERY - Save.geti("chest_prog")
+	var left: int = Save.chest_every() - Save.geti("chest_prog")
 	var owned := 0
 	for d in Save.DINOS:
 		if Save.is_unlocked(d):
 			owned += 1
 	var grid := UI.hbox(18)
-	grid.add_child(_mini("LevelsCard", "l_grid", "Levels", "%d/%d" % [mini(level - 1, app.levels.size()), app.levels.size()], false,
+	grid.add_child(_mini("LevelsCard", "l_map", "Map", "%d/%d" % [mini(level - 1, app.levels.size()), app.levels.size()], false,
 		func() -> void: app.go("levels")))
-	grid.add_child(_mini("DinosCard", "dino", "Dinos", "%d/%d" % [owned, Save.DINOS.size()], false,
+	grid.add_child(_mini("DinosCard", "l_brush", "Style", "%d/%d" % [owned, Save.DINOS.size()], false,
 		func() -> void: app.go("skins")))
 	grid.add_child(_mini("GiftCard", "l_gift", "Gift", "Claim!" if gift_ready else "Tomorrow", gift_ready,
 		func() -> void: app.show_login()))
-	grid.add_child(_mini("ChestCard", "l_chest", "Chest", "%d/%d" % [Save.geti("chest_prog"), Save.CHEST_EVERY], false,
+	grid.add_child(_mini("ChestCard", "l_chest", "Chest", "%d/%d" % [Save.geti("chest_prog"), Save.chest_every()], false,
 		func() -> void: app.toast("Solve %d more puzzle%s to open the Treasure Chest." % [left, "" if left == 1 else "s"])))
 	v.add_child(grid)
 

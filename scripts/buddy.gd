@@ -18,6 +18,7 @@ func _ready() -> void:
 	_pic.size = Vector2(SIDE, SIDE)
 	_pic.pivot_offset = Vector2(SIDE * 0.5, SIDE * 0.95)
 	add_child(_pic)
+	load("res://scripts/anim.gd").idle(_pic, 0.03, 0.0)
 	var idle := create_tween().set_loops()
 	idle.tween_property(_pic, "scale", Vector2(1.04, 0.96), 0.8).set_trans(Tween.TRANS_SINE)
 	idle.tween_property(_pic, "scale", Vector2(0.98, 1.03), 0.8).set_trans(Tween.TRANS_SINE)

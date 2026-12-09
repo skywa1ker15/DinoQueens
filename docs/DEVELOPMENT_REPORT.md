@@ -1,6 +1,6 @@
 # DinoQueens - Development and Testing Report
 
-Current version: **1.2.0** (restyle to the supplied art guide, section 7; rewards and effects, section 6). Sections 1 to 5 describe the 1.0.0 release.
+Current version: **1.3.0** (animated dinos, world map and customization, section 8; restyle, section 7; rewards, section 6). Sections 1 to 5 describe the 1.0.0 release.
 
 Date: 8 December 2026 · Engine: Godot 4.7.1 (GDScript, GL Compatibility) · Package: `io.github.skywa1ker15.dinoqueens`
 
@@ -138,3 +138,37 @@ Kept on purpose: the dino characters, mascot, logo, the comic call-outs and colo
 - Play test, first run: 66 passed, 4 failed. All four were one mistake in the test script (it looked for the home-screen gear while on the collection screen), so Settings was not exercised.
 - Three small changes followed (test order fixed; coin icon on mission claim buttons kept in colour; Hint button tint changed), and the play test was run a second time to cover Settings: **70 checks, 0 failures**, no script errors. Log: `docs/playtest/playtest_log_1.2.0.txt`. Screenshots: `docs/playtest/v120_home_game.jpg`, `v120_menus.jpg`.
 - Section 4 and the 1.1.0 "not tested" list still apply: nothing has run on an Android device.
+
+## 8. Version 1.3.0 - animated dinos, world map, customization
+
+### Dino animation
+| Where | What moves |
+| --- | --- |
+| Every dino sprite | A vertex shader makes the sprite breathe and sway from its feet, each with its own phase and speed, so no two move in step |
+| Home | The mascot idles and hops; up to three dinos from your team walk back and forth with a hopping gait, pause, turn round, and jump with a sound when tapped |
+| In game | Placed dinos idle on the board (plus the existing pop-in, wiggle and win hop); the buddy idles between its cheer, wobble and dance reactions |
+| Map | Your dino stands on the current level and bounces |
+
+The art is still single still images, so this is whole-body motion. Limbs, tails and eyes do not move separately; that would need new layered artwork.
+
+### World map (replaces the level grid)
+- A scrolling trail of 150 stops through five locations: Hatchling Meadow, Fern Forest, Volcano Ridge, Crystal Cave and Sky Islands. Each has its own colour, drawn scenery (grass and flowers, pines, glowing rocks, crystals, clouds) and a banner with board size and stars earned.
+- Stops show their number and stars; the current stop glows and pulses; later stops are locked. The map opens centred on the current level. Past level 150 an Endless button appears.
+- **Treasure stops:** one beside every 10th level (15 in total), each paying a chest once when you pass it.
+- **Events:** one per weekday, the same for everyone and fully offline. Dino Party (double coins), Brain Boost (double XP), Treasure Trail (chest every 3 wins), Coin Rush (+50% coins). Shown on the home screen, the map and the win dialog.
+
+### Customization (the Customize screen, from the Style card)
+- **Board themes:** Candy (free), Pastel (150 coins), Neon (250), Sunset (300), Jungle (300). Purchase asks for confirmation.
+- **Backdrops:** "Follow the map" (each level uses its location's backdrop, the daily uses Dusk) or a fixed choice from Night, Dusk, Meadow, Forest, Volcano, Crystal Cave and Sky Islands. Location backdrops unlock when you reach that location.
+- **Dinos:** the existing collection and team picker.
+
+### Testing for 1.3.0
+- Unit tests: 1,145 checks, 0 failures.
+- Play test (one run): **87 checks, 0 failures**, no script errors. Log: `docs/playtest/playtest_log_1.3.0.txt`. Screenshots: `docs/playtest/v130_home_map.jpg`, `v130_map_customize.jpg`, `v130_game.jpg`.
+- New checks: home walker present and jumps when tapped; idle animation attached to placed dinos; map opens with the avatar and correct locked/unlocked stops; treasure pays once; tapping a stop opens that level with its location backdrop; theme purchase with confirmation and exact coin cost; backdrop selection and override; event table validity; level-to-location mapping; locked backdrops and treasures; purchase refused without coins.
+- No code changed after the play test.
+
+### Not tested in 1.3.0
+- Still never run on an Android device. Motion was checked through state and still screenshots, not watched as video.
+- Walking dinos flip to face their direction of travel; the source sprites do not all face the same way, so some may walk backwards.
+- Theme prices and event strengths are first guesses.
