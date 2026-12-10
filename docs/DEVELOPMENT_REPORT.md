@@ -1,6 +1,6 @@
 # DinoQueens - Development and Testing Report
 
-Current version: **1.4.0** (monetization and retention, section 9; animated dinos, world map and customization, section 8; restyle, section 7; rewards, section 6). Sections 1 to 5 describe the 1.0.0 release.
+Current version: **1.5.0** (3D home dinos, island map, livelier gameplay, section 10; monetization and retention, section 9; animated dinos, world map and customization, section 8; restyle, section 7; rewards, section 6). Sections 1 to 5 describe the 1.0.0 release.
 
 Date: 8 December 2026 · Engine: Godot 4.7.1 (GDScript, GL Compatibility) · Package: `io.github.skywa1ker15.dinoqueens`
 
@@ -211,4 +211,46 @@ Sections 1 to 8 describe an offline game with no ads and one permission. From 1.
 - No push or local notifications; they would need another native component.
 - Prices, reward sizes and caps are first guesses and should be tuned with real player data.
 - "AAA" is not a claim this report can make: art is still single-image sprites and the game has had no device or player testing.
+
+## 10. Version 1.5.0 - 3D dinos, island map, livelier gameplay
+
+Made in answer to four pieces of feedback, using the three supplied pictures as style references only (no art was copied from them).
+
+### Home screen: interactive 3D dinos
+- The mascot picture and the 2D walkers are gone. The home screen now shows up to three real 3D dinos (the selected one in the middle on a glass pedestal, two unlocked friends beside it).
+- Drag a dino to spin it; it coasts and then turns back to face you. Tap it and it jumps, squashes, waves its arms and calls out. They also breathe, blink, look around and wag their tails.
+- All 11 dinos have a 3D version with their own colours and feature (crown, horns, plates, long neck, wings, helmet, headband, wizard hat, rainbow spikes, scarf and hat).
+- The models are **built from simple shapes in code** (`scripts/dino3d.gd`), not sculpted model files: none exist for this game and none could be downloaded. They are a rounded toy style and do not match the 2D sprites exactly.
+
+### World map: floating islands
+- The flat coloured bands are replaced by 30 floating islands (5 stops each) with rock sides, hanging rock teeth, lit edges, ground patches and drifting clouds.
+- The trail is a smooth ribbon on each island and a plank bridge across each gap. Stops are raised gold coins; the current one is brighter and pulses.
+- Scenery is redrawn with light and shadow: bushes with flowers, pines, small volcanoes with lava, crystals, marble pillars.
+
+### Gameplay
+- **Eggs:** a placed dino arrives as an egg that drops, wobbles, cracks and hatches.
+- **Tap a placed dino** and it bounces, says something and throws hearts.
+- **Combo timer:** a bar under the combo label drains after each dino. Place the next one before it empties to keep the combo; each combo placement pays a few coins straight away. A mistake or an empty bar ends the combo.
+- **Shield** (30 coins): blocks the next wrong guess on that board.
+- Tiles drop in one after another when a board opens, and sink when pressed.
+
+### UI
+- Board tiles are glossy raised blocks with shine and shadow.
+- Buttons are raised keys with a dark lower lip that flattens when pressed; panels have deeper shadows.
+- Hint and Shield sit side by side under the combo bar.
+
+### Testing for 1.5.0
+- Unit tests: 1,145 checks, 0 failures.
+- Play test (one run): **130 checks: 129 passed, 1 failed.** Log: `docs/playtest/playtest_log_1.5.0.txt`. Screenshots: `docs/playtest/v150_home_game.jpg`, `v150_map.jpg`.
+- The one failure, "a placed dino starts as an egg", was a mistake in the check: it compared the hidden dino's size with exactly zero, and the engine stores zero as 0.00001. The egg itself worked (next check, "the egg hatches into the dino", passed, and the egg is in the screenshot). The check was corrected; the play test was **not** run again.
+- New checks cover: 3D dinos present, tap makes one jump, drag spins without counting as a tap, 30 islands with 150 stops, egg then hatch, combo timer start, combo bonus coins, combo ending when time runs out, tapping a placed dino, shield purchase, shield absorbing one mistake only.
+- **Changed after the play test:** the screenshots showed plank bridges drawn one stop too late (inside islands instead of across the gaps). This was a one-line fix in the map drawing, confirmed by rendering the map alone (`docs/playtest/v150_map_bridges_fixed.jpg`), not by a second play test.
+- During development the 3D models, the map and the board were also rendered on their own a few times to look at them. These were single-screen pictures, not play-throughs.
+
+### Not done / not verified in 1.5.0
+- Still never run on an Android device. 3D on the home screen costs more than 2D; it should be fine on any phone from the last several years, but frame rate is unmeasured.
+- Motion (eggs, jumps, spinning) was checked through game state and still pictures, not watched as video.
+- In-game dinos, the map avatar and the buddy are still the 2D sprites; only the home screen is 3D.
+- Store screenshots in `store/screenshots/` still show the older look.
+- Combo time, combo coins and the shield price are first guesses.
 

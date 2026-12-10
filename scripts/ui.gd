@@ -100,9 +100,9 @@ static func glass_box(radius: int = 40, pad: int = 28) -> StyleBoxFlat:
 	var sb := box(KEY, radius)
 	sb.set_border_width_all(3)
 	sb.border_color = Color(0.72, 0.66, 1.0, 0.3)
-	sb.shadow_color = Color(0, 0, 0, 0.2)
-	sb.shadow_size = 10
-	sb.shadow_offset = Vector2(0, 6)
+	sb.shadow_color = Color(0, 0, 0, 0.28)
+	sb.shadow_size = 16
+	sb.shadow_offset = Vector2(0, 10)
 	sb.set_content_margin_all(pad)
 	return sb
 
@@ -272,10 +272,15 @@ static func restyle(b: Button, color: Color, radius: int = 34) -> void:
 	else:
 		b.remove_theme_font_override("font")
 		b.material = glass(color.to_html(false))
-		var sb := glass_box(radius, 30)
-		sb.content_margin_top = 22
-		sb.content_margin_bottom = 26
-		for st in ["normal", "hover", "pressed"]:
+		for st in ["normal", "hover", "pressed"]:      # raised key: a dark lip that flattens when pressed
+			var sb := glass_box(radius, 30)
+			var down: bool = st == "pressed"
+			sb.border_color = Color(0.05, 0.03, 0.17, 0.62)
+			sb.border_width_bottom = 4 if down else 11
+			sb.content_margin_top = 28 if down else 20
+			sb.content_margin_bottom = 22 if down else 30
+			sb.shadow_size = 6 if down else 12
+			sb.shadow_offset = Vector2(0, 3 if down else 8)
 			b.add_theme_stylebox_override(st, sb)
 	var off := box(Color(0.3, 0.27, 0.5, 0.35), radius)
 	off.set_border_width_all(3)

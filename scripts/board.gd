@@ -11,12 +11,15 @@ signal placed(cell: int)
 signal wrong(cell: int)
 signal blocked(cell: int)
 signal marked(on: bool)
+signal poked(cell: int)        ## a placed dino was tapped
+signal hatched(cell: int)      ## an egg cracked open and its dino appeared
 
 const EMPTY := 0
 const MARK := 1
 const AUTO := 2
 const DOUBLE_TAP_MS := 380
 const PAD := 16.0
+const HATCH_MS := 300
 
 var puzzle = null
 var n: int = 0
@@ -43,6 +46,10 @@ var _dragging: bool = false
 var _drag_mode: int = -1
 var _drag_last: int = -1
 var _styles := {}
+var _eggs := {}                     # cell -> msec when its egg landed
+var _press_cell: int = -1
+var _press_time: int = 0
+var _intro: int = 0                 # msec when the tiles started dropping in
 
 func setup(p, region_textures: Array) -> void:
 	_pal = UI.palette()
@@ -54,6 +61,8 @@ func setup(p, region_textures: Array) -> void:
 	dinos = PackedByteArray()
 	dinos.resize(n * n)
 	placed_count = 0
+	_intro = Time.get_ticks_msec()
+	_animate(400 + 45 * 2 * n)
 
 func _ready() -> void:
 	_layer = Control.new()
@@ -126,8 +135,12 @@ func _press(cell: int) -> void:
 		return
 	_last_tap_cell = cell
 	_last_tap_time = now
+	_press_cell = cell
+	_press_time = now
+	_animate(220)
 	if dinos[cell] == 1:
 		_bounce(cell)
+		poked.emit(cell)
 		return
 	if marks[cell] == AUTO:
 		return
@@ -207,10 +220,15 @@ func place_dino(cell: int, animate: bool, glow: bool = false) -> void:
 	_sprites[cell] = s
 	_fit_sprite(s, cell)
 	var now := Time.get_ticks_msec()
-	if animate:
-		s.scale = Vector2(0.85, 1.15) * 0.4
+	if animate:      # an egg lands, wobbles and cracks; then the dino pops out
+		s.scale = Vector2.ZERO
+		_eggs[cell] = now
 		var tw := create_tween()
-		tw.tween_property(s, "scale", Vector2(1.1, 1.1), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_interval(HATCH_MS / 1000.0)
+		tw.tween_callback(func() -> void:
+			_eggs.erase(cell)
+			hatched.emit(cell))
+		tw.tween_property(s, "scale", Vector2(1.18, 1.18), 0.13).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.tween_property(s, "scale", Vector2.ONE, 0.1)
 		_sweep_cell = cell
 		_sweep_start = now
@@ -273,6 +291,7 @@ func reset() -> void:
 	_sprites.clear()
 	_x_start.clear()
 	_flash.clear()
+	_eggs.clear()
 	marks.fill(0)
 	dinos.fill(0)
 	placed_count = 0
@@ -373,7 +392,7 @@ func _draw() -> void:
 	var radius := cs * 0.17
 	var lift := maxf(4.0, cs * 0.05)
 	# joins between tiles of the same region, so each region reads as one shape
-	for i in n * n:
+	for i in (n * n if now - _intro > 260 + 90 * n else 0):
 		var rect := cell_rect(i)
 		var col: Color = _pal[puzzle.colors[puzzle.regions[i]] % _pal.size()]
 		var join := col.darkened(0.2)
@@ -381,13 +400,26 @@ func _draw() -> void:
 			draw_rect(Rect2(rect.end.x - gap - radius, rect.position.y + gap, (gap + radius) * 2.0, cs - gap * 2.0), join)
 		if i / n < n - 1 and puzzle.regions[i + n] == puzzle.regions[i]:
 			draw_rect(Rect2(rect.position.x + gap, rect.end.y - gap - radius, cs - gap * 2.0, (gap + radius) * 2.0), join)
+	# glossy candy tiles: soft shadow, darker side, bright top face, shine
 	for i in n * n:
-		var rect := cell_rect(i).grow(-gap)
 		var col: Color = _pal[puzzle.colors[puzzle.regions[i]] % _pal.size()]
-		draw_style_box(_style(col.darkened(0.24), radius), rect)
-		var top := Rect2(rect.position, Vector2(rect.size.x, rect.size.y - lift))
+		var k := clampf((float(now - _intro) - 45.0 * (i / n + i % n)) / 260.0, 0.0, 1.0)
+		if k <= 0.0:
+			continue
+		k = 1.0 + 2.7 * pow(k - 1.0, 3) + 1.7 * pow(k - 1.0, 2)      # ease-out-back drop-in
+		var rect := cell_rect(i).grow(-gap)
+		rect = rect.grow(-(1.0 - k) * rect.size.x * 0.5)
+		var sink := 0.0
+		if i == _press_cell:
+			sink = lift * clampf(1.0 - float(now - _press_time) / 180.0, 0.0, 1.0)
+		draw_style_box(_style(Color(0.02, 0.01, 0.08, 0.35), radius), Rect2(rect.position + Vector2(0, lift * 0.7), rect.size))
+		draw_style_box(_style(col.darkened(0.34), radius), rect)
+		var top := Rect2(rect.position + Vector2(0, sink), Vector2(rect.size.x, rect.size.y - lift))
 		draw_style_box(_style(col, radius), top)
-		draw_style_box(_style(Color(1, 1, 1, 0.16), radius), Rect2(top.position + Vector2(cs * 0.08, cs * 0.06), Vector2(top.size.x - cs * 0.16, top.size.y * 0.3)))
+		draw_style_box(_style(col.lightened(0.16), radius * 0.8), Rect2(top.position + top.size * Vector2(0.06, 0.05), top.size * Vector2(0.88, 0.62)))
+		draw_style_box(_style(Color(1, 1, 1, 0.34), radius * 0.6), Rect2(top.position + top.size * Vector2(0.13, 0.09), top.size * Vector2(0.74, 0.2)))
+		draw_circle(top.position + top.size * Vector2(0.2, 0.2), top.size.x * 0.045, Color(1, 1, 1, 0.7))
+		draw_style_box(_style(Color(0, 0, 0, 0.08), radius * 0.6), Rect2(top.position + top.size * Vector2(0.1, 0.76), top.size * Vector2(0.8, 0.16)))
 		if patterns:
 			_draw_pattern(top, puzzle.colors[puzzle.regions[i]])
 	# placement sweep along the row and column
@@ -419,6 +451,8 @@ func _draw() -> void:
 		var w := maxf(4.0, cs * 0.075)
 		draw_line(center - Vector2(arm, arm), center + Vector2(arm, arm), ink, w, true)
 		draw_line(center + Vector2(-arm, arm), center + Vector2(arm, -arm), ink, w, true)
+	for cell in _eggs:
+		_draw_egg(cell, float(now - int(_eggs[cell])) / HATCH_MS)
 	for cell in _flash.keys():
 		var t3 := float(now - int(_flash[cell][0])) / 450.0
 		if t3 >= 1.0:
@@ -428,6 +462,30 @@ func _draw() -> void:
 		fc.a *= 1.0 - t3
 		draw_style_box(_style(fc, radius), cell_rect(cell).grow(-gap))
 	draw_set_transform(Vector2.ZERO)
+
+## Egg that drops onto a tile, wobbles harder and harder, then cracks.
+func _draw_egg(cell: int, t: float) -> void:
+	var cs := _cell_size()
+	var c := cell_rect(cell).get_center()
+	var drop := 1.0 - clampf(t / 0.25, 0.0, 1.0)
+	var wob := sin(t * 34.0) * 0.28 * clampf((t - 0.2) / 0.8, 0.0, 1.0)
+	var col: Color = _pal[puzzle.colors[puzzle.regions[cell]] % _pal.size()]
+	draw_set_transform(c + Vector2(_shake, cs * 0.3 - drop * cs * 0.5), wob, Vector2(1.0 + 0.12 * drop, 1.0 - 0.12 * drop))
+	var pts := PackedVector2Array()
+	for k in 24:
+		var a := TAU * k / 24.0
+		var wide := 0.27 - 0.05 * maxf(0.0, -sin(a))       # narrower at the top
+		pts.append(Vector2(cos(a) * wide, sin(a) * 0.34 - 0.36) * cs)
+	draw_colored_polygon(pts, Color("fff6dd"))
+	for spot in [Vector2(-0.1, -0.42), Vector2(0.11, -0.28), Vector2(-0.03, -0.14), Vector2(0.1, -0.52)]:
+		draw_circle(spot * cs, cs * 0.045, col.darkened(0.1))
+	draw_circle(Vector2(-0.1, -0.52) * cs, cs * 0.04, Color(1, 1, 1, 0.8))
+	if t > 0.55:      # crack
+		var crack := PackedVector2Array([Vector2(-0.24, -0.36), Vector2(-0.12, -0.3), Vector2(-0.04, -0.4), Vector2(0.06, -0.3), Vector2(0.15, -0.38), Vector2(0.25, -0.33)])
+		for k in crack.size():
+			crack[k] *= cs
+		draw_polyline(crack, Color(0.3, 0.2, 0.25, 0.9), maxf(3.0, cs * 0.03), true)
+	draw_set_transform(Vector2(_shake, 0))
 
 func _draw_pattern(r: Rect2, kind: int) -> void:
 	var ink := Color(0.1, 0.05, 0.25, 0.2)

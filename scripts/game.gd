@@ -12,6 +12,20 @@ const Buddy = preload("res://scripts/buddy.gd")
 const CALLOUTS := ["NICE!", "GREAT!", "SUPER!", "RAWR-SOME!", "DINO-MITE!"]
 const CHEERS := ["Nice one!", "Roar!", "Keep going!", "So smart!", "Yes!"]
 const OOPS := ["Oops!", "Not there!", "Careful!"]
+const POKES := ["Rawr!", "Hi!", "Hehe!", "Roar!", "Tickles!"]
+const SHIELD_PRICE := 30
+
+## Draining bar: place the next dino before it empties to keep the combo alive.
+class FeverBar extends Control:
+	var value: float = 0.0
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		draw_style_box(UI.box(Color(0.55, 0.5, 0.9, 0.2), int(size.y * 0.5)), r)
+		if value > 0.0:
+			var w := maxf(size.y, size.x * value)
+			var hot := Color("ffd66b").lerp(Color("ff5f7e"), 1.0 - value)
+			draw_style_box(UI.box(hot, int(size.y * 0.5)), Rect2(0, 0, w, size.y))
+			draw_style_box(UI.box(Color(1, 1, 1, 0.35), int(size.y * 0.2)), Rect2(size.y * 0.4, size.y * 0.18, w - size.y * 0.8, size.y * 0.28))
 
 ## Wins in a row since the app was opened; each one adds 10% coins (max +50%).
 static var session_wins: int = 0
@@ -39,6 +53,10 @@ var hint_used: bool = false
 var combo: int = 0
 var max_combo: int = 0
 var continued: bool = false
+var shield: bool = false
+var fever: float = 0.0          ## seconds left to keep the combo
+var _fever_bar: FeverBar
+var _shield_btn: Button
 
 var _buddy = null
 var _buddy_slot: Control
@@ -121,10 +139,24 @@ func _build() -> void:
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_combo_label = UI.label("", 44, UI.GOLD, 10)
 	side.add_child(_combo_label)
-	_hint_btn = UI.button("Hint", UI.PURPLE, 54, UI.tex("bulb"))
-	_hint_btn.custom_minimum_size = Vector2(460, 150)
+	_fever_bar = FeverBar.new()
+	_fever_bar.custom_minimum_size = Vector2(0, 22)
+	_fever_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	side.add_child(_fever_bar)
+	var tools := UI.hbox(16)
+	_hint_btn = UI.button("", UI.PURPLE, 42, UI.tex("bulb"))
+	_hint_btn.name = "HintBtn"
+	_hint_btn.custom_minimum_size = Vector2(0, 150)
+	_hint_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hint_btn.pressed.connect(_hint)
-	side.add_child(_hint_btn)
+	tools.add_child(_hint_btn)
+	_shield_btn = UI.button("", UI.BLUE, 42, UI.tex("shield"))
+	_shield_btn.name = "ShieldBtn"
+	_shield_btn.custom_minimum_size = Vector2(0, 150)
+	_shield_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_shield_btn.pressed.connect(_buy_shield)
+	tools.add_child(_shield_btn)
+	side.add_child(tools)
 	bottom.add_child(side)
 	v.add_child(bottom)
 	_refresh_hud()
@@ -185,6 +217,10 @@ func _start() -> void:
 	_board_slot.add_child(board)
 	board.placed.connect(_on_placed)
 	board.wrong.connect(_on_wrong)
+	board.poked.connect(_on_poked)
+	board.hatched.connect(func(c: int) -> void:
+		Sfx.play("pop", 1.25)
+		FX.burst(self, _local(c), [Color("fff6dd"), Color.WHITE], 12, 420.0))
 	board.blocked.connect(func(_c: int) -> void:
 		Sfx.play("erase", 0.8)
 		Sfx.buzz(10))
@@ -212,6 +248,13 @@ func _process(delta: float) -> void:
 		if _minute_acc >= 15.0:
 			_minute_acc -= 15.0
 			Save.mission_event("minutes", 0.25)
+		if fever > 0.0:
+			fever = maxf(0.0, fever - delta)
+			_fever_bar.value = fever / _fever_time()
+			_fever_bar.queue_redraw()
+			if fever <= 0.0 and combo > 0:
+				combo = 0
+				_refresh_hud()
 		var secs := int(elapsed)
 		if secs != _last_secs:
 			_last_secs = secs
@@ -223,7 +266,8 @@ func _refresh_hud() -> void:
 	for i in 3:
 		_hearts_row.add_child(UI.image(UI.tex("heart" if i < hearts else "heart_empty"), 70))
 	var hints: int = Save.geti("hints")
-	_hint_btn.text = ("Hint  x%d" % hints) if hints > 0 else ("Hint  %d coins" % Save.HINT_PRICE)
+	_hint_btn.text = ("x%d" % hints) if hints > 0 else ("FREE" if Save.flag("pro") else "%d coins" % Save.HINT_PRICE)
+	_shield_btn.text = "ON" if shield else "%d coins" % SHIELD_PRICE
 	_coin_label.text = str(Save.geti("coins"))
 	_combo_label.text = ("Combo x%d" % combo) if combo >= 2 else ("Win streak x%d" % session_wins if session_wins >= 2 else "")
 	if board != null:
@@ -233,10 +277,40 @@ func _refresh_hud() -> void:
 func _local(cell: int) -> Vector2:
 	return board.cell_center_global(cell) - global_position
 
+## Seconds allowed between two dinos to keep a combo going (bigger boards get longer).
+func _fever_time() -> float:
+	return 8.0 + 1.5 * (puzzle.n if puzzle != null else 5)
+
+func _on_poked(cell: int) -> void:
+	Sfx.play("pop", 0.9 + randf() * 0.5)
+	Sfx.buzz(15)
+	var at := _local(cell)
+	FX.burst(self, at, [Color("ff8fab"), Color.WHITE], 6, 300.0, UI.tex("heart"), 0.25)
+	FX.float_text(self, at - Vector2(0, 80), POKES[randi() % POKES.size()], Color.WHITE, 44)
+
+## Pay coins to block the next wrong guess on this board.
+func _buy_shield() -> void:
+	if not playing:
+		return
+	if shield:
+		app.toast("Your shield is already up. It blocks the next wrong guess.")
+	elif Save.spend(SHIELD_PRICE):
+		shield = true
+		Sfx.play("unlock")
+		FX.float_text(self, _shield_btn.global_position - global_position + Vector2(_shield_btn.size.x * 0.5, -30), "Shield up!", Color("8fd3ff"), 48)
+		_refresh_hud()
+	else:
+		app.toast("A shield costs %d coins." % SHIELD_PRICE)
+
 func _on_placed(cell: int, by_hint: bool = false) -> void:
 	if not by_hint:
 		combo += 1
 		max_combo = maxi(max_combo, combo)
+		fever = _fever_time()
+		if combo >= 2 and board.placed_count < puzzle.n:      # quick placements pay a little extra
+			var bonus: int = mini(combo, 6)
+			Save.add_coins(bonus)
+			FX.float_text(self, _local(cell) + Vector2(0, 120), "+%d" % bonus, UI.GOLD, 46)
 	Sfx.play("plop", 0.94 + 0.05 * mini(combo, 9))
 	Sfx.buzz(25)
 	Save.mission_event("dinos", 1)
@@ -254,8 +328,21 @@ func _on_placed(cell: int, by_hint: bool = false) -> void:
 		_win()
 
 func _on_wrong(cell: int) -> void:
-	hearts -= 1
 	combo = 0
+	fever = 0.0
+	_fever_bar.value = 0.0
+	_fever_bar.queue_redraw()
+	if shield:
+		shield = false
+		Sfx.play("erase", 0.7)
+		Sfx.buzz(30)
+		FX.flash(self, Color(0.4, 0.75, 1.0, 0.3))
+		FX.comic(self, _local(cell) - Vector2(0, 120), "SHIELDED!", Color("8fd3ff"), 380.0)
+		if _buddy != null:
+			_buddy.cheer("Phew!")
+		_refresh_hud()
+		return
+	hearts -= 1
 	Sfx.play("thud")
 	Sfx.buzz(70)
 	FX.flash(self, Color(0.95, 0.15, 0.2, 0.32))

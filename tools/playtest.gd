@@ -114,12 +114,23 @@ func run() -> void:
 	check(await press("Got it"), "how-to modal closes with its button")
 	check(not app.has_modal(), "no modal left on home")
 	await shot("home")
-	var walker = app.find_child("Walker0", true, false)
-	check(walker != null and app.find_child("EventPill", true, false) != null, "home shows a wandering dino and today's event")
-	if walker != null:
-		await tap(walker._pic.global_position + walker._pic.size * 0.5)
+	var d3 = app.find_child("Dino3D", true, false)
+	check(d3 != null and d3.dinos.size() >= 1 and app.find_child("EventPill", true, false) != null, "home shows 3D dinos and today's event")
+	if d3 != null:
+		var at: Vector2 = d3.global_position + d3.screen_pos(d3.dinos[0])
+		await tap(at)
 		await wait(0.1)
-		check(walker._jump > 0.0, "tapping a home dino makes it jump")
+		check(d3.taps == 1 and d3.dinos[0].jumps == 1, "tapping a 3D dino makes it jump")
+		var yaw0: float = d3.dinos[0].yaw
+		touch(at, true)
+		await get_tree().process_frame
+		for k in 6:
+			move(at + Vector2(30.0 * (k + 1), 0))
+			await get_tree().process_frame
+		touch(at + Vector2(180, 0), false)
+		await get_tree().process_frame
+		check(absf(d3.dinos[0].yaw - yaw0) > 1.0 and d3.taps == 1, "dragging a 3D dino spins it without counting as a tap")
+		await wait(0.8)
 
 	# ---- level 1: marks, drag, wrong move, blocked move, win
 	check(await press_node("PlayBtn"), "PLAY button opens the game")
@@ -215,7 +226,7 @@ func run() -> void:
 
 	# ---- hint
 	var hints_before: int = Save.geti("hints")
-	check(await press("Hint"), "hint button pressed")
+	check(await press_node("HintBtn"), "hint button pressed")
 	check(b.placed_count == 2 and Save.geti("hints") == hints_before - 1, "hint places a dino and uses one hint")
 	await solve(b)
 	await wait(2.4)
@@ -231,7 +242,7 @@ func run() -> void:
 	Save.data["hints"] = 0
 	Save.data["coins"] = 200
 	app.screen._refresh_hud()
-	check(await press("Hint"), "hint button pressed with no hints left")
+	check(await press_node("HintBtn"), "hint button pressed with no hints left")
 	check(b.placed_count == 1 and Save.geti("coins") == 200 - Save.HINT_PRICE, "a hint can be bought for %d coins" % Save.HINT_PRICE)
 	for k in 3:
 		var w := wrong_open_cell(b)
@@ -330,6 +341,7 @@ func run() -> void:
 	check(app.screen_name == "levels", "world map opens")
 	var map = app.screen
 	check(map.find_child("Avatar", true, false) != null and map.find_child("Stop130", true, false) != null, "map shows the current stop and the player's dino")
+	check(map._isles.size() == 30 and map._pos.size() == 150, "map is built from 30 floating islands holding 150 stops")
 	check(map.find_child("Stop131", true, false).disabled and not map.find_child("Stop129", true, false).disabled, "stops beyond the current level are locked")
 	await shot("map_sky")
 	map.focus_level(100)
@@ -448,6 +460,41 @@ func run() -> void:
 	check(not Save.pick_theme("sunset", 300) and not Save.owns_theme("sunset"), "a theme cannot be bought without enough coins")
 	Save.data["unlocked"] = 130
 
+	# ---- interactive board: eggs, pokes, combo timer, shield
+	Save.clear_progress("level:90")
+	app.go("game", {"mode": "level", "level": 90})
+	await wait(1.2)
+	b = app.screen.board
+	var g = app.screen
+	var seen := {"hatched": 0, "poked": 0}
+	b.hatched.connect(func(_c: int) -> void: seen["hatched"] += 1)
+	b.poked.connect(func(_c: int) -> void: seen["poked"] += 1)
+	Save.data["coins"] = 100
+	var first_cell: int = b.puzzle.solution[0]
+	b.try_place(first_cell)
+	check(b._eggs.has(first_cell) and seen["hatched"] == 0 and b._sprites[first_cell].scale.length() < 0.01, "a placed dino starts as an egg")
+	await shot("egg")
+	await wait(0.7)
+	check(seen["hatched"] == 1 and not b._eggs.has(first_cell) and b._sprites[first_cell].scale.is_equal_approx(Vector2.ONE), "the egg hatches into the dino")
+	check(g.combo == 1 and g.fever > 0.0 and g._fever_bar.value > 0.5, "placing a dino starts the combo timer")
+	await tap(cell_pos(first_cell))
+	await wait(0.5)
+	check(seen["poked"] == 1 and b.placed_count == 1, "tapping a placed dino makes it react")
+	await double_tap(b.n + b.puzzle.solution[1])
+	check(g.combo == 2 and Save.geti("coins") == 102, "a second dino inside the timer pays a combo bonus")
+	g.fever = 0.05
+	await wait(0.4)
+	check(g.combo == 0 and g.fever == 0.0, "the combo ends when the timer runs out")
+	coins_before = Save.geti("coins")
+	check(await press_node("ShieldBtn") and g.shield and Save.geti("coins") == coins_before - g.SHIELD_PRICE, "a shield can be bought for %d coins" % g.SHIELD_PRICE)
+	await double_tap(wrong_open_cell(b))
+	await wait(0.3)
+	check(g.hearts == 3 and not g.shield, "the shield absorbs one wrong guess")
+	await shot("shielded")
+	await double_tap(wrong_open_cell(b))
+	await wait(0.3)
+	check(g.hearts == 2, "the next wrong guess costs a heart again")
+
 	# ---- income layer: with no Play bridge nothing is offered and nothing is faked
 	app.go("home", {"quiet": true})
 	await wait(0.5)
@@ -463,7 +510,7 @@ func run() -> void:
 	Save.data["hints"] = 0
 	Save.data["coins"] = 0
 	app.screen._refresh_hud()
-	await press("Hint")
+	await press_node("HintBtn")
 	check(not app.has_modal() and app.screen.board.placed_count == 0, "no ad offer appears when no ad can be shown")
 
 	# ---- from here a test double stands in for Google's ad and billing services
@@ -487,7 +534,7 @@ func run() -> void:
 	Save.data["hints"] = 0
 	Save.data["coins"] = 0
 	app.screen._refresh_hud()
-	await press("Hint")
+	await press_node("HintBtn")
 	check(app.has_modal() and app.find_child("AdHintBtn", true, false) != null and app.find_child("CoinHintBtn", true, false) == null, "out of hints: a free ad hint is offered")
 	await shot("hint_offer")
 	check(await press_node("AdHintBtn") and not app.has_modal() and b.placed_count == 1 and Save.geti("coins") == 0, "ad hint places a dino at no cost")
@@ -532,7 +579,7 @@ func run() -> void:
 	await wait(0.5)
 	Save.data["hints"] = 0
 	app.screen._refresh_hud()
-	await press("Hint")
+	await press_node("HintBtn")
 	check(not app.has_modal() and app.screen.board.placed_count == 1, "Pro gives hints straight away, with no ad")
 
 	# what Google Play reports is the source of truth for owned products

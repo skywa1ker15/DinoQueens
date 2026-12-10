@@ -1,7 +1,7 @@
 extends Control
 const UI = preload("res://scripts/ui.gd")
 const FX = preload("res://scripts/fx.gd")
-const Anim = preload("res://scripts/anim.gd")
+const Dino3D = preload("res://scripts/dino3d.gd")
 
 var app = null
 var args: Dictionary = {}
@@ -64,25 +64,23 @@ func _ready() -> void:
 	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(stage)
-	var mascot := UI.image(load("res://assets/ui/mascot.png"), 100)
-	mascot.set_anchors_preset(Control.PRESET_FULL_RECT)
-	stage.add_child(mascot)
-	Anim.idle(mascot, 0.03, 0.025, 1.8)
-	var bob := create_tween().set_loops()
-	bob.tween_interval(3.2)
-	bob.tween_property(mascot, "position:y", -46.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	bob.tween_property(mascot, "position:y", 0.0, 0.34).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	# team dinos wander along the bottom of the stage; tap one to make it jump
-	var team: Array = Save.team()
+	# 3D dinos: drag to spin, tap to make them jump
+	var team: Array = []
+	for d in Save.DINOS:
+		if Save.is_unlocked(d):
+			team.append(d["id"])
 	team.shuffle()
-	for i in mini(3, team.size()):
-		var w = Anim.Walker.new()
-		w.name = "Walker%d" % i
-		w.texture = UI.dino_tex(team[i])
-		w.start = 0.15 + 0.35 * i
-		stage.add_child(w)
+	var skin := str(Save.data.get("skin", "mix"))
+	if team.has(skin):
+		team.erase(skin)
+		team.push_front(skin)
+	var dinos = Dino3D.new()
+	dinos.name = "Dino3D"
+	dinos.ids = team.slice(0, 3)
+	dinos.set_anchors_preset(Control.PRESET_FULL_RECT)
+	stage.add_child(dinos)
 	var logo := UI.image(load("res://assets/ui/logo.png"), 100)
-	logo.custom_minimum_size = Vector2(0, 230)
+	logo.custom_minimum_size = Vector2(0, 170)
 	v.add_child(logo)
 	var tag := UI.label("THINK  ·  PLACE  ·  ROAR", 30, UI.LILAC)
 	var tf := FontVariation.new()
