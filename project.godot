@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="DinoQueens"
-config/version="1.5.0"
+config/version="1.5.1"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/quit_on_go_back=false

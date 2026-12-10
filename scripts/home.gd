@@ -1,7 +1,7 @@
 extends Control
 const UI = preload("res://scripts/ui.gd")
 const FX = preload("res://scripts/fx.gd")
-const Dino3D = preload("res://scripts/dino3d.gd")
+const Playpen = preload("res://scripts/playpen.gd")
 
 var app = null
 var args: Dictionary = {}
@@ -64,7 +64,7 @@ func _ready() -> void:
 	stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(stage)
-	# 3D dinos: drag to spin, tap to make them jump
+	# the dinos live here: tap one, pick it up and toss it, or tap the ground to feed them
 	var team: Array = []
 	for d in Save.DINOS:
 		if Save.is_unlocked(d):
@@ -74,8 +74,8 @@ func _ready() -> void:
 	if team.has(skin):
 		team.erase(skin)
 		team.push_front(skin)
-	var dinos = Dino3D.new()
-	dinos.name = "Dino3D"
+	var dinos = Playpen.new()
+	dinos.name = "Playpen"
 	dinos.ids = team.slice(0, 3)
 	dinos.set_anchors_preset(Control.PRESET_FULL_RECT)
 	stage.add_child(dinos)

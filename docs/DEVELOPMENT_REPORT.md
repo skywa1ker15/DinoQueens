@@ -1,6 +1,6 @@
 # DinoQueens - Development and Testing Report
 
-Current version: **1.5.0** (3D home dinos, island map, livelier gameplay, section 10; monetization and retention, section 9; animated dinos, world map and customization, section 8; restyle, section 7; rewards, section 6). Sections 1 to 5 describe the 1.0.0 release.
+Current version: **1.5.1** (original dino art back on the home screen as an interactive playpen, section 11; island map and livelier gameplay, section 10; monetization and retention, section 9; animated dinos, world map and customization, section 8; restyle, section 7; rewards, section 6). Sections 1 to 5 describe the 1.0.0 release.
 
 Date: 8 December 2026 · Engine: Godot 4.7.1 (GDScript, GL Compatibility) · Package: `io.github.skywa1ker15.dinoqueens`
 
@@ -253,4 +253,26 @@ Made in answer to four pieces of feedback, using the three supplied pictures as 
 - In-game dinos, the map avatar and the buddy are still the 2D sprites; only the home screen is 3D.
 - Store screenshots in `store/screenshots/` still show the older look.
 - Combo time, combo coins and the shield price are first guesses.
+
+## 11. Version 1.5.1 - original dinos, interactive playpen
+
+The code-built 3D dinos from 1.5.0 were rejected on looks and have been removed (`scripts/dino3d.gd` deleted). The home screen uses the original dino art again, with more to do (`scripts/playpen.gd`):
+- The selected dino stands large in the middle; up to two other unlocked dinos wander beside it.
+- **Tap** a dino: it jumps and calls out.
+- **Pick it up and let go:** it follows your finger, then flies off with the speed of your flick, spins, bounces off the edges and the ground, and lands on its feet.
+- **Tap the ground:** a berry drops (up to three). The nearest dino runs over, eats it, and does a happy double hop with hearts.
+- Ground shadows shrink as a dino rises. A one-line tip shows until the first interaction.
+
+Everything else from section 10 (island map, eggs, combo timer, shield, glossy tiles, raised buttons) is unchanged. The statements in section 10 about 3D dinos no longer apply.
+
+### Testing for 1.5.1
+- Unit tests: 1,145 checks, 0 failures.
+- Play test (one run): **134 checks, 0 failures**, no script errors. Log: `docs/playtest/playtest_log_1.5.1.txt`. This run also covered the two things corrected after the 1.5.0 play test (egg check, bridge position).
+- New checks: playpen present; tap makes a dino jump; a dino can be picked up; letting go tosses it; it lands upright; tapping the ground drops a berry; the dino runs to it and eats it.
+- One single-screen picture of the home screen was rendered before the play test to look at it (`docs/playtest/v151_home_playpen.jpg`).
+- No code changed after the play test.
+
+### Not verified
+- Still never run on an Android device; the feel of dragging and flicking with a real finger is untested.
+- The dino sprites do not all face the same way, so some walk or run backwards.
 

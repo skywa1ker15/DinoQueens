@@ -114,23 +114,32 @@ func run() -> void:
 	check(await press("Got it"), "how-to modal closes with its button")
 	check(not app.has_modal(), "no modal left on home")
 	await shot("home")
-	var d3 = app.find_child("Dino3D", true, false)
-	check(d3 != null and d3.dinos.size() >= 1 and app.find_child("EventPill", true, false) != null, "home shows 3D dinos and today's event")
-	if d3 != null:
-		var at: Vector2 = d3.global_position + d3.screen_pos(d3.dinos[0])
+	var pen = app.find_child("Playpen", true, false)
+	check(pen != null and pen.pets.size() >= 1 and app.find_child("EventPill", true, false) != null, "home shows the dino playpen and today's event")
+	if pen != null:
+		var pet = pen.pets[0]
+		var at: Vector2 = pen.global_position + pen._centre(pet)
 		await tap(at)
-		await wait(0.1)
-		check(d3.taps == 1 and d3.dinos[0].jumps == 1, "tapping a 3D dino makes it jump")
-		var yaw0: float = d3.dinos[0].yaw
+		check(pen.pokes == 1 and pet.state == "hop", "tapping a home dino makes it jump")
+		await wait(1.0)
+		at = pen.global_position + pen._centre(pet)
 		touch(at, true)
 		await get_tree().process_frame
 		for k in 6:
-			move(at + Vector2(30.0 * (k + 1), 0))
+			move(at + Vector2(25.0 * (k + 1), -35.0 * (k + 1)))
 			await get_tree().process_frame
-		touch(at + Vector2(180, 0), false)
+		check(pet.state == "held" and pet.h > 100.0, "a home dino can be picked up")
+		touch(at + Vector2(150, -210), false)
 		await get_tree().process_frame
-		check(absf(d3.dinos[0].yaw - yaw0) > 1.0 and d3.taps == 1, "dragging a 3D dino spins it without counting as a tap")
-		await wait(0.8)
+		check(pen.throws == 1 and pen.pokes == 1 and pet.state == "air", "letting go tosses the dino")
+		await wait(2.5)
+		check(pet.state == "walk" and pet.h == 0.0 and absf(pet.rotation) < 0.01, "a tossed dino lands back on its feet")
+		await tap(pen.global_position + Vector2(50, pen.size.y * 0.3))
+		check(pen.treats.size() == 1, "tapping the ground drops a berry")
+		await shot("home_berry")
+		await wait(3.5)
+		check(pen.fed == 1 and pen.treats.is_empty(), "the dino runs to the berry and eats it")
+		await wait(1.2)
 
 	# ---- level 1: marks, drag, wrong move, blocked move, win
 	check(await press_node("PlayBtn"), "PLAY button opens the game")
