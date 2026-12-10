@@ -1,6 +1,6 @@
 # DinoQueens - Development and Testing Report
 
-Current version: **1.3.0** (animated dinos, world map and customization, section 8; restyle, section 7; rewards, section 6). Sections 1 to 5 describe the 1.0.0 release.
+Current version: **1.4.0** (monetization and retention, section 9; animated dinos, world map and customization, section 8; restyle, section 7; rewards, section 6). Sections 1 to 5 describe the 1.0.0 release.
 
 Date: 8 December 2026 · Engine: Godot 4.7.1 (GDScript, GL Compatibility) · Package: `io.github.skywa1ker15.dinoqueens`
 
@@ -172,3 +172,43 @@ The art is still single still images, so this is whole-body motion. Limbs, tails
 - Still never run on an Android device. Motion was checked through state and still screenshots, not watched as video.
 - Walking dinos flip to face their direction of travel; the source sprites do not all face the same way, so some may walk backwards.
 - Theme prices and event strengths are first guesses.
+
+## 9. Version 1.4.0 - monetization and retention
+
+Sections 1 to 8 describe an offline game with no ads and one permission. From 1.4.0 that is no longer true: the game contains Google's ads and billing libraries and uses the network for them.
+
+### Income model (from the supplied monetization plan)
+- **Opt-in rewarded ads only.** No banners, no interstitials, nothing that interrupts play. An ad is offered for: a free hint when hints run out, one free continue after losing all hearts, doubling a win's coins, +50 coins in the Shop (3 a day), and rescuing a lost Daily streak.
+- **DinoQueens Pro** (one-time): every one of those rewards without an ad, and double Daily Gift coins.
+- **Theme Pack** (one-time): all board themes plus two exclusive ones (Royal, Galaxy).
+- **Coin packs**: 500, 1,500 and 4,000 coins.
+- Prices are read from Google Play at run time; none is hard-coded in the game.
+
+### How it is built
+- `android_plugin/`: a 260-line Kotlin bridge written for this game (AdMob rewarded ads 24.9.0, UMP consent 3.2.0, Play Billing 8.3.0). It compiled against the real Google libraries.
+- `scripts/monetize.gd`: consent, then ad loading with retry back-off; purchase, consume and acknowledge flows; ownership always follows what Google Play reports (so restore works and refunds are taken back). If the bridge is missing (desktop) or nothing is loaded, the game shows no ad offers and the Shop disables buying.
+- Consent: Google's consent message runs before any ad request; Settings shows "Ad privacy choices" where the law requires it. Pro owners never trigger an ad request at start-up.
+- Ad content is capped at G-rated.
+
+### Retention additions
+- **Welcome-back gift** after 2 or more days away (50 coins a day away, up to 300, plus a hint).
+- **Streak rescue**: a Daily streak of 3+ days lost in the last few days can be restored once offered, by ad or 150 coins.
+- **First win of the day**: +25 coins.
+- **Shop button** on the home screen pulses when free coins are available.
+
+### Testing for 1.4.0
+- Unit tests: 1,145 checks, 0 failures.
+- Play test (one run): **119 checks, 0 failures**, no script errors. Log: `docs/playtest/playtest_log_1.4.0.txt`. Screenshots: `docs/playtest/v140_shop_ads.jpg`, `v140_purchases_retention.jpg`.
+- The 32 new checks cover: no offers and no prices when ads/store are unavailable; each rewarded placement pays exactly once; daily cap on free coins; coin pack delivery; Theme Pack and Pro delivery and "owned" state; Pro hint without ad and doubled gift; refund, pending and restore handling from a purchase list; purchases surviving Reset Progress; welcome-back gift; streak rescue; first-win bonus.
+- **These checks ran on desktop with a test double in place of Google's ad and billing services** (it only exists inside the editor and is refused in exported builds). They prove the game's own logic, not Google's side.
+- After the play test one product display name was changed ("Dino Queens Pro" to "DinoQueens Pro"); compile check only.
+- Release files: versionCode 5, 1.4.0, min SDK 24, target SDK 36, same upload key, 16 KB aligned, AAB signature verified. The APK contains the bridge, the three Google libraries, the AdMob app ID entry and the new permissions (Internet, network state, advertising ID, billing).
+
+### Not done / not verified in 1.4.0
+- **No real ad has been shown and no real purchase made.** That needs an Android phone, an AdMob account and Play Console products. The build still uses Google's demo ad IDs, which earn nothing. Steps: `docs/MONETIZATION_SETUP.md`.
+- Still never run on an Android device.
+- Purchases are checked on the device only (there is no server), which is normal for a small offline game but can be bypassed on rooted phones.
+- No push or local notifications; they would need another native component.
+- Prices, reward sizes and caps are first guesses and should be tuned with real player data.
+- "AAA" is not a claim this report can make: art is still single-image sprites and the game has had no device or player testing.
+

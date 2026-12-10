@@ -7,3 +7,5 @@ build/
 *.aab
 *.idsig
 __pycache__/
+.gradle/
+

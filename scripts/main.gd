@@ -9,6 +9,7 @@ const SCREENS := {
 	"game": preload("res://scripts/game.gd"),
 	"skins": preload("res://scripts/skins.gd"),
 	"settings": preload("res://scripts/settings.gd"),
+	"shop": preload("res://scripts/shop.gd"),
 }
 const PACKAGE := "io.github.skywa1ker15.dinoqueens"
 
@@ -291,6 +292,54 @@ func _celebrate(reward: Dictionary) -> void:
 	var c := get_viewport_rect().size * 0.5
 	FX.burst(self, c, [UI.GOLD, Color("fff2b0")], 26, 900.0, UI.tex("coin"), 0.5)
 	FX.float_text(self, c - Vector2(0, 120), Save.describe(reward), UI.GOLD, 60)
+
+## Gift for coming back after a few days away (already granted by Save.comeback()).
+func show_comeback(reward: Dictionary) -> void:
+	var v := UI.vbox(26)
+	v.add_child(_modal_title("Welcome back!"))
+	v.add_child(UI.image(load("res://assets/ui/mascot.png"), 300))
+	v.add_child(UI.wrap_label("The dinos missed you. Here is a little something:", 42, 760))
+	v.add_child(UI.label(Save.describe(reward), 54, UI.GOLD, 14))
+	var ok := UI.button("THANKS!", UI.GREEN, 56)
+	ok.custom_minimum_size.y = 150
+	ok.pressed.connect(_refresh_home)
+	v.add_child(ok)
+	show_modal(v, _refresh_home)
+	_celebrate(reward)
+
+## Offer to buy back a Daily streak that ended in the last few days.
+func show_repair() -> void:
+	Save.mark_repair_asked()
+	var days: int = Save.lost_streak()
+	var v := UI.vbox(24)
+	v.add_child(_modal_title("Save your streak?"))
+	var row := UI.hbox(12)
+	row.add_child(UI.image(UI.tex("flame"), 110))
+	row.add_child(UI.label("%d days" % days, 72, UI.GOLD, 14))
+	v.add_child(row)
+	v.add_child(UI.wrap_label("Your Daily streak has ended. Bring it back and keep it going with today's puzzle.", 40, 760))
+	var done := func() -> void:
+		Save.repair_streak()
+		Sfx.play("unlock")
+		toast("Streak restored. Solve today's Daily to keep it!")
+		_refresh_home()
+	if Monetize.can_reward():
+		var ad := UI.button("RESTORE FREE" if not Monetize.needs_ad() else "WATCH AD TO RESTORE", UI.GREEN, 48)
+		ad.name = "RepairAdBtn"
+		ad.custom_minimum_size.y = 150
+		ad.pressed.connect(func() -> void: Monetize.reward(done))
+		v.add_child(ad)
+	if Save.geti("coins") >= Save.REPAIR_PRICE:
+		var pay := UI.button("Restore  %d" % Save.REPAIR_PRICE, UI.GOLD.darkened(0.3), 48, UI.tex("coin"))
+		pay.name = "RepairCoinBtn"
+		pay.pressed.connect(func() -> void:
+			if Save.spend(Save.REPAIR_PRICE):
+				done.call())
+		v.add_child(pay)
+	var no := UI.button("Let it go", UI.SLATE, 44)
+	no.pressed.connect(close_modal)
+	v.add_child(no)
+	show_modal(v)
 
 ## Seven-day gift track. Missing a day never resets it.
 func show_login() -> void:

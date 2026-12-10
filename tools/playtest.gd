@@ -448,6 +448,135 @@ func run() -> void:
 	check(not Save.pick_theme("sunset", 300) and not Save.owns_theme("sunset"), "a theme cannot be bought without enough coins")
 	Save.data["unlocked"] = 130
 
+	# ---- income layer: with no Play bridge nothing is offered and nothing is faked
+	app.go("home", {"quiet": true})
+	await wait(0.5)
+	check(not Monetize.can_reward() and not Monetize.store_ready(), "without the Play bridge no ad and no store are reported")
+	check(await press_node("ShopBtn") and app.screen_name == "shop", "coin button on home opens the shop")
+	var buy = app.find_child("Buy_pro_unlock", true, false)
+	var free_btn = app.find_child("FreeCoins", true, false)
+	check(buy != null and buy.disabled and buy.text == "-" and free_btn != null and free_btn.disabled, "shop shows no price and blocks buying while the store is unreachable")
+	await shot("shop_offline")
+	Save.clear_progress("level:3")
+	app.go("game", {"mode": "level", "level": 3})
+	await wait(0.5)
+	Save.data["hints"] = 0
+	Save.data["coins"] = 0
+	app.screen._refresh_hud()
+	await press("Hint")
+	check(not app.has_modal() and app.screen.board.placed_count == 0, "no ad offer appears when no ad can be shown")
+
+	# ---- from here a test double stands in for Google's ad and billing services
+	Monetize.enable_mock()
+	app.go("shop")
+	await wait(0.5)
+	check(await press_node("FreeCoins") and Save.geti("coins") == Save.AD_COINS and Save.ad_coins_left() == Save.AD_COINS_PER_DAY - 1, "watching a rewarded ad in the shop pays %d coins" % Save.AD_COINS)
+	await press_node("FreeCoins")
+	await press_node("FreeCoins")
+	await press_node("FreeCoins")
+	check(Save.geti("coins") == Save.AD_COINS * Save.AD_COINS_PER_DAY and Save.ad_coins_left() == 0, "free ad coins stop at %d a day" % Save.AD_COINS_PER_DAY)
+	coins_before = Save.geti("coins")
+	check(await press_node("Buy_coins_500") and Save.geti("coins") == coins_before + 500, "buying a coin pack delivers 500 coins")
+	await shot("shop")
+
+	# rewarded placements in a level: free hint, free continue, double coins
+	Save.clear_progress("level:3")
+	app.go("game", {"mode": "level", "level": 3})
+	await wait(0.5)
+	b = app.screen.board
+	Save.data["hints"] = 0
+	Save.data["coins"] = 0
+	app.screen._refresh_hud()
+	await press("Hint")
+	check(app.has_modal() and app.find_child("AdHintBtn", true, false) != null and app.find_child("CoinHintBtn", true, false) == null, "out of hints: a free ad hint is offered")
+	await shot("hint_offer")
+	check(await press_node("AdHintBtn") and not app.has_modal() and b.placed_count == 1 and Save.geti("coins") == 0, "ad hint places a dino at no cost")
+	for k in 3:
+		var w2 := wrong_open_cell(b)
+		if w2 >= 0:
+			await double_tap(w2)
+	await wait(1.4)
+	check(app.find_child("AdContinueBtn", true, false) != null and app.find_child("ContinueBtn", true, false) == null, "out of hearts: a free ad continue is offered")
+	await shot("fail_ad_continue")
+	check(await press_node("AdContinueBtn") and app.screen.hearts == 1 and not app.has_modal() and b.placed_count == 1, "ad continue restores one heart and keeps the board")
+	await solve(b)
+	await wait(2.2)
+	var dbl = app.find_child("DoubleBtn", true, false)
+	check(app.has_modal() and dbl != null, "win screen offers to double the coins")
+	coins_before = Save.geti("coins")
+	var gain: int = dbl.text.get_slice("+", 1).to_int() if dbl != null else -1
+	await shot("win_double")
+	await press_node("DoubleBtn")
+	check(gain > 0 and Save.geti("coins") == coins_before + gain and dbl.disabled, "double coins pays the win's %d coins a second time" % gain)
+	await press_node("DoubleBtn")
+	check(Save.geti("coins") == coins_before + gain, "double coins cannot be claimed twice")
+
+	# purchases: theme pack and Pro
+	check(not Save.owns_theme("royal") and not Save.pick_theme("royal", 0), "pack themes cannot be had without the Theme Pack")
+	app.go("shop")
+	await wait(0.5)
+	check(await press_node("Buy_theme_pack") and Save.flag("theme_pack") and Save.owns_theme("royal") and Save.owns_theme("sunset"), "Theme Pack unlocks every board theme")
+	check(await press_node("Buy_pro_unlock") and Save.flag("pro") and not Monetize.needs_ad(), "Pro unlock is delivered")
+	buy = app.find_child("Buy_pro_unlock", true, false)
+	check(buy != null and buy.disabled and buy.text == "OWNED", "an owned product cannot be bought again")
+	await shot("shop_owned")
+	app.go("skins")
+	await wait(0.5)
+	check(app.find_child("Theme_galaxy", true, false) != null, "pack themes are listed on the Customize screen")
+	await shot("customize_pack")
+	Save.data["login_day"] = 0
+	var pro_idx: int = Save.geti("login_idx")
+	check(int(Save.claim_login()["coins"]) == 2 * int(Save.LOGIN_REWARDS[pro_idx]["coins"]), "Pro doubles Daily Gift coins")
+	Save.clear_progress("level:4")
+	app.go("game", {"mode": "level", "level": 4})
+	await wait(0.5)
+	Save.data["hints"] = 0
+	app.screen._refresh_hud()
+	await press("Hint")
+	check(not app.has_modal() and app.screen.board.placed_count == 1, "Pro gives hints straight away, with no ad")
+
+	# what Google Play reports is the source of truth for owned products
+	Monetize._on_purchases_loaded(6, "[]")
+	check(Save.flag("pro"), "a failed purchase query changes nothing")
+	Monetize._on_purchases_loaded(0, '[{"ids":["pro_unlock"],"token":"t1","purchased":false,"acknowledged":false}]')
+	check(not Save.flag("pro") and not Save.flag("theme_pack"), "products Play no longer lists (refund) or still pending are not owned")
+	Monetize._on_purchases_loaded(0, '[{"ids":["pro_unlock"],"token":"t1","purchased":true,"acknowledged":true}]')
+	check(Save.flag("pro") and not Save.flag("theme_pack"), "restore brings back exactly what the account owns")
+	Save.reset()
+	check(Save.flag("pro"), "Reset Progress keeps purchases")
+	Save.data["pro"] = false
+
+	# ---- retention: welcome-back gift, streak rescue, first win of the day
+	Save.data["solved"] = 3
+	Save.data["coins"] = 0
+	Save.data["hints"] = 0
+	Save.data["last_seen"] = Save.day_num() - 3
+	var back: Dictionary = Save.comeback()
+	check(int(back.get("coins", 0)) == 150 and Save.geti("coins") == 150 and Save.geti("hints") == 1 and Save.comeback().is_empty(), "3 days away pays a 150-coin welcome-back gift once")
+	Save.data["last_seen"] = Save.day_num() - 2
+	Save.data["login_day"] = Save.day_num()
+	app.go("home")
+	await wait(0.6)
+	check(app.has_modal() and Save.geti("coins") == 250, "welcome-back gift is shown on the home screen")
+	await shot("welcome_back")
+	await press("THANKS")
+	Save.data["streak"] = 6
+	Save.data["freezes"] = 0
+	Save.data["last_daily"] = Save.day_num() - 6
+	check(Save.lost_streak() == 0, "an old lost streak cannot be bought back")
+	Save.data["last_daily"] = Save.day_num() - 3
+	check(Save.current_streak() == 0 and Save.lost_streak() == 6 and Save.repair_offer_due(), "a streak lost this week can be rescued")
+	app.go("home")
+	await wait(0.6)
+	check(app.has_modal() and app.find_child("RepairAdBtn", true, false) != null, "streak rescue is offered on the home screen")
+	await shot("streak_rescue")
+	check(await press_node("RepairAdBtn") and Save.current_streak() == 6 and not Save.repair_offer_due(), "rescue restores the streak and is not offered again")
+	Save.data["first_win"] = 0
+	check(Save.take_first_win() and not Save.take_first_win(), "first-win bonus is available once a day")
+	Save.data["unlocked"] = 130
+	app.go("home", {"quiet": true})
+	await wait(0.3)
+
 	# ---- persistence round trip
 	Save.flush()
 	var stars_before: int = Save.total_stars()

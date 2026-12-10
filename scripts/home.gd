@@ -36,6 +36,12 @@ func _ready() -> void:
 	gear.name = "SettingsBtn"
 	gear.add_theme_color_override("icon_normal_color", UI.LILAC)
 	gear.pressed.connect(func() -> void: app.go("settings"))
+	var shop := UI.icon_button(UI.tex("coin"), UI.CARD, 124)
+	shop.name = "ShopBtn"
+	shop.pressed.connect(func() -> void: app.go("shop"))
+	if Save.ad_coins_left() > 0 and Monetize.can_reward():
+		FX.pulse(shop, 1.05, 0.7)
+	top.add_child(shop)
 	top.add_child(gear)
 	v.add_child(top)
 
@@ -153,8 +159,13 @@ func _ready() -> void:
 		func() -> void: app.toast("Solve %d more puzzle%s to open the Treasure Chest." % [left, "" if left == 1 else "s"])))
 	v.add_child(grid)
 
+	var back_gift: Dictionary = {} if args.get("quiet", false) else Save.comeback()
 	if args.get("ask_rate", false) and not Save.flag("rate_asked") and Save.geti("best_streak") >= 5:
 		app.ask_rating.call_deferred()
+	elif not back_gift.is_empty():
+		app.show_comeback.call_deferred(back_gift)
+	elif Save.repair_offer_due() and not args.get("quiet", false):
+		app.show_repair.call_deferred()
 	elif gift_ready and Save.geti("solved") > 0 and not args.get("quiet", false):
 		app.show_login.call_deferred()
 

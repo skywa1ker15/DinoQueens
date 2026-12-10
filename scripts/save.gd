@@ -53,6 +53,10 @@ const EVENTS := [
 ]
 const HINT_PRICE := 40
 const CONTINUE_PRICE := 60
+const FIRST_WIN_BONUS := 25
+const REPAIR_PRICE := 150
+const AD_COINS := 50
+const AD_COINS_PER_DAY := 3
 
 var data: Dictionary = {}
 
@@ -65,6 +69,8 @@ func _defaults() -> Dictionary:
 		"progress": {}, "known": ["trex"], "daily_cache": {},
 		"coins": 100, "xp": 0, "login_day": 0, "login_idx": 0, "missions": {}, "chest_prog": 0, "solved": 0,
 		"board_theme": "candy", "owned_themes": ["candy"], "backdrop": "auto", "map_chests": [],
+		"pro": false, "theme_pack": false, "last_seen": 0, "first_win": 0, "repair_asked": 0,
+		"ad_coins_day": 0, "ad_coins_used": 0,
 	}
 
 func _ready() -> void:
@@ -88,7 +94,7 @@ func flush() -> void:
 
 func reset() -> void:
 	var keep := {}
-	for k in ["sound", "music", "haptics", "auto_x", "patterns", "seen_howto"]:
+	for k in ["sound", "music", "haptics", "auto_x", "patterns", "seen_howto", "pro", "theme_pack"]:
 		keep[k] = data[k]
 	data = _defaults()
 	for k in keep:
@@ -294,7 +300,9 @@ func login_available() -> bool:
 func claim_login() -> Dictionary:
 	if not login_available():
 		return {}
-	var reward: Dictionary = LOGIN_REWARDS[geti("login_idx") % LOGIN_REWARDS.size()]
+	var reward: Dictionary = LOGIN_REWARDS[geti("login_idx") % LOGIN_REWARDS.size()].duplicate()
+	if flag("pro"):   # Pro doubles the coins of every Daily Gift
+		reward["coins"] = int(reward.get("coins", 0)) * 2
 	data["login_day"] = day_num()
 	data["login_idx"] = (geti("login_idx") + 1) % LOGIN_REWARDS.size()
 	grant(reward)
@@ -400,12 +408,12 @@ func backdrop_need(id: String) -> String:
 	return ""
 
 func owns_theme(id: String) -> bool:
-	return data["owned_themes"].has(id)
+	return data["owned_themes"].has(id) or flag("theme_pack")
 
 ## Buys (if needed) and selects a board theme. Returns false when coins are short.
 func pick_theme(id: String, price: int) -> bool:
 	if not owns_theme(id):
-		if not spend(price):
+		if price <= 0 or not spend(price):   # price 0 = not for sale with coins (Theme Pack only)
 			return false
 		data["owned_themes"].append(id)
 	data["board_theme"] = id
@@ -423,3 +431,57 @@ func claim_map_chest(k: int) -> Dictionary:
 		return {}
 	data["map_chests"].append(str(k))
 	return open_chest()
+
+# ---------------------------------------------------------------- retention
+
+## Call once per home visit. Pays a gift when the player returns after 2+ days away.
+func comeback() -> Dictionary:
+	var dn := day_num()
+	var last := geti("last_seen")
+	data["last_seen"] = dn
+	var reward := {}
+	if last > 0 and dn - last >= 2 and geti("solved") > 0:
+		reward = {"coins": mini(300, 50 * (dn - last)), "hints": 1}
+		grant(reward)
+	elif last != dn:
+		flush()
+	return reward
+
+## True the first time it is called on a day; used for the first-win bonus.
+func take_first_win() -> bool:
+	if geti("first_win") == day_num():
+		return false
+	data["first_win"] = day_num()
+	return true
+
+## Streak (3+ days) that ended within the last few days and can still be bought back.
+func lost_streak() -> int:
+	var gap := day_num() - geti("last_daily")
+	if geti("streak") < 3 or gap < 2 or gap > 4 or current_streak() > 0:
+		return 0
+	return geti("streak")
+
+func repair_offer_due() -> bool:
+	return lost_streak() > 0 and geti("repair_asked") != day_num()
+
+func mark_repair_asked() -> void:
+	data["repair_asked"] = day_num()
+	flush()
+
+## Puts the streak back as if yesterday's Daily had been solved.
+func repair_streak() -> void:
+	if lost_streak() > 0:
+		data["last_daily"] = day_num() - 1
+		flush()
+
+func ad_coins_left() -> int:
+	return AD_COINS_PER_DAY - (geti("ad_coins_used") if geti("ad_coins_day") == day_num() else 0)
+
+func claim_ad_coins() -> Dictionary:
+	if ad_coins_left() <= 0:
+		return {}
+	data["ad_coins_used"] = AD_COINS_PER_DAY - ad_coins_left() + 1
+	data["ad_coins_day"] = day_num()
+	var reward := {"coins": AD_COINS}
+	grant(reward)
+	return reward

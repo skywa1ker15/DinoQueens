@@ -147,6 +147,8 @@ func _theme_card(t: Dictionary) -> Button:
 	box.add_child(UI.label(str(t["name"]), 38))
 	if owned:
 		box.add_child(UI.label("Selected" if selected else "Tap to select", 30, UI.GOLD if selected else UI.CREAM))
+	elif t.get("pack", false):
+		box.add_child(UI.label("Theme Pack", 30, UI.GOLD))
 	else:
 		var row := UI.hbox(6)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -157,8 +159,11 @@ func _theme_card(t: Dictionary) -> Button:
 		if owned:
 			Save.pick_theme(id, 0)
 			app.go("skins")
+		elif t.get("pack", false):
+			app.go("shop")
 		elif Save.geti("coins") < int(t["price"]):
-			app.toast("You need %d more coins for the %s theme." % [int(t["price"]) - Save.geti("coins"), t["name"]])
+			app.confirm("Not enough coins", "You need %d more coins for the %s theme." % [int(t["price"]) - Save.geti("coins"), t["name"]], "Shop",
+				func() -> void: app.go("shop"))
 		else:
 			app.confirm("%s theme" % t["name"], "Buy this board theme for %d coins?" % t["price"], "Buy", func() -> void:
 				Save.pick_theme(id, int(t["price"]))

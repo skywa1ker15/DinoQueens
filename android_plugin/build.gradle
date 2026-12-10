@@ -1,0 +1,31 @@
+// Native bridge for Dino Queens: rewarded ads (AdMob + UMP consent) and Google Play Billing.
+// Build with tools/build_plugin.sh. Versions must match the list in addons/dino_monetize/export.gd.
+plugins {
+    id 'com.android.library'
+    id 'org.jetbrains.kotlin.android'
+}
+
+ext.deps = [
+    ads    : 'com.google.android.gms:play-services-ads:24.9.0',
+    ump    : 'com.google.android.ump:user-messaging-platform:3.2.0',
+    billing: 'com.android.billingclient:billing:8.3.0',
+]
+
+android {
+    namespace 'io.github.skywa1ker15.dinomonetize'
+    compileSdk 36
+    defaultConfig { minSdk 24 }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+}
+
+dependencies {
+    // Godot's own library, taken from the installed Android build template.
+    compileOnly files(project.findProperty('godotLib') ?: '../android/build/libs/release/godot-lib.template_release.aar')
+    implementation deps.ads
+    implementation deps.ump
+    implementation deps.billing
+}

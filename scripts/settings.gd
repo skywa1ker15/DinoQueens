@@ -2,19 +2,33 @@ extends Control
 const UI = preload("res://scripts/ui.gd")
 
 const PRIVACY := """DinoQueens Privacy Policy
-Effective 8 December 2026
+Effective 10 December 2026
 
-DinoQueens is an offline puzzle game. It does not collect, store, transmit or sell any personal information.
+DinoQueens needs no account. The developer runs no servers and receives no personal information about you. The puzzles work offline.
 
-- No account or sign-up is needed.
-- The game makes no network connections and contains no advertising or analytics software.
-- Your progress, settings and streaks are saved only on your device. Uninstalling the game deletes them.
-- The only permission used is vibration, for optional touch feedback.
+Saved on your device only
+- Your progress, coins, settings and streaks. Uninstalling the game deletes them.
+
+Optional rewarded ads (Google AdMob)
+- An ad plays only when you choose to watch one for a reward. There are no banners and no ads that interrupt play.
+- To deliver and measure ads, Google's advertising software may collect your device's advertising ID, IP address (which shows your approximate location), and data about ad views and app performance.
+- Where the law requires it, you are asked for your consent first. You can change your choice at any time under Settings > Ad privacy choices when that option applies to you.
+- Ads are limited to content rated for general audiences.
+- Players who own Pro are not shown ads.
+- Google's policy: policies.google.com/privacy
+
+Purchases (Google Play)
+- Payments are handled entirely by Google Play. The game never sees your payment details; it only asks Google Play which items your account owns.
+
+Permissions
+- Internet and network state (ads and purchases), advertising ID (ads), Google Play billing, and vibration for optional touch feedback.
+
+Sharing
 - When you choose Share, the result image and text are handed to the app you pick. What happens next is covered by that app's own policy.
 
-Children: the game is suitable for all ages and collects no data from anyone.
+Children: DinoQueens is not directed at children under 13.
 
-Changes: if this policy ever changes, the updated version will ship with the game and be posted on the store listing.
+Changes: if this policy changes, the updated version will ship with the game and be posted on the store listing.
 
 Contact: use the developer contact details shown on the DinoQueens Google Play listing."""
 
@@ -53,9 +67,13 @@ func _ready() -> void:
 	var priv := UI.button("Privacy Policy", UI.PURPLE, 50, UI.tex("shield"))
 	priv.pressed.connect(func() -> void: app.show_text("Privacy", PRIVACY))
 	v.add_child(priv)
+	if Monetize.privacy_options_required():
+		var choices := UI.button("Ad privacy choices", UI.PURPLE, 50)
+		choices.pressed.connect(func() -> void: Monetize.show_privacy_options())
+		v.add_child(choices)
 	var reset := UI.button("Reset Progress", UI.RED, 50)
 	reset.pressed.connect(func() -> void:
-		app.confirm("Reset progress?", "This erases your stars, streak and unlocked dinos. It cannot be undone.", "Reset", func() -> void:
+		app.confirm("Reset progress?", "This erases your stars, coins, streak and unlocked dinos. It cannot be undone. Pro and the Theme Pack stay yours.", "Reset", func() -> void:
 			Save.reset()
 			app.go("home")))
 	v.add_child(reset)

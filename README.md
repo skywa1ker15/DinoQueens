@@ -13,7 +13,7 @@ Place one dino in every row, column and colour region; dinos may never touch, ev
 - Rewards: coins, XP levels and titles, 7-day Daily Gift, daily missions, treasure chests, session win-streak bonus
 - Animated dinos (idle shader, walking dinos on home), scrolling world map with five locations, treasure stops and weekday events
 - Customize screen: board colour themes, backdrops, dino team
-- Fully offline, no ads, no analytics, one normal permission (`VIBRATE`)
+- Plays offline. Income: opt-in rewarded ads (AdMob) and Google Play purchases (Pro, Theme Pack, coin packs); no banners or forced ads. Setup steps: `docs/MONETIZATION_SETUP.md`
 
 ## Layout
 | Path | Purpose |

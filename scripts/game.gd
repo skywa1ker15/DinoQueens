@@ -276,15 +276,55 @@ func _hint() -> void:
 	if Save.geti("hints") > 0:
 		Save.data["hints"] = Save.geti("hints") - 1
 		Save.flush()
+	elif Monetize.can_reward() and Monetize.needs_ad():
+		_hint_offer()
+		return
+	elif Save.flag("pro"):
+		pass   # Pro: hints never run out
 	elif Save.spend(Save.HINT_PRICE):
 		Sfx.play("coin")
 		FX.float_text(self, _hint_btn.global_position - global_position + Vector2(_hint_btn.size.x * 0.5, -30), "-%d" % Save.HINT_PRICE, UI.GOLD, 52)
 	else:
 		app.toast("Not enough coins. Win puzzles, finish missions and claim your Daily Gift to earn more.")
 		return
+	_use_hint()
+
+func _use_hint() -> void:
+	if not playing or board == null:
+		return
+	var cell: int = board.hint_cell()
+	if cell < 0:
+		return
 	hint_used = true
 	board.place_dino(cell, true, true)
 	_on_placed(cell, true)
+
+## Out of hints: a free one for an opt-in ad (or straight away with Pro), or pay with coins.
+func _hint_offer() -> void:
+	var v := UI.vbox(24)
+	v.add_child(UI.label("Need a hint?", 72, UI.GOLD, 14))
+	v.add_child(UI.image(UI.tex("bulb"), 200))
+	var free := UI.button("FREE HINT" if not Monetize.needs_ad() else "WATCH AD: FREE HINT", UI.GREEN, 50)
+	free.name = "AdHintBtn"
+	free.custom_minimum_size.y = 160
+	free.pressed.connect(func() -> void:
+		Monetize.reward(func() -> void:
+			app.close_modal()
+			_use_hint()))
+	v.add_child(free)
+	if Save.geti("coins") >= Save.HINT_PRICE:
+		var pay := UI.button("Use  %d" % Save.HINT_PRICE, UI.GOLD.darkened(0.3), 50, UI.tex("coin"))
+		pay.name = "CoinHintBtn"
+		pay.pressed.connect(func() -> void:
+			if Save.spend(Save.HINT_PRICE):
+				app.close_modal()
+				Sfx.play("coin")
+				_use_hint())
+		v.add_child(pay)
+	var no := UI.button("No thanks", UI.SLATE, 44)
+	no.pressed.connect(func() -> void: app.close_modal())
+	v.add_child(no)
+	app.show_modal(v)
 
 func _stars() -> int:
 	var mistakes := 3 - hearts
@@ -316,6 +356,9 @@ func _win() -> void:
 	if replay:
 		coins = maxi(3, coins / 4)
 		xp = xp / 4
+	var first_win: bool = Save.take_first_win()
+	if first_win:
+		coins += Save.FIRST_WIN_BONUS
 	Save.add_coins(coins)
 	Save.mission_event("solve", 1)
 	Save.mission_event("stars", stars)
@@ -327,7 +370,7 @@ func _win() -> void:
 	var levels_up: int = Save.add_xp(xp)
 	var chest: Dictionary = Save.add_solve()
 	Save.flush()
-	info.merge({"coins": coins, "xp": xp, "mult": mult, "levels_up": levels_up, "chest": chest})
+	info.merge({"coins": coins, "xp": xp, "mult": mult, "levels_up": levels_up, "chest": chest, "first_win": first_win})
 	var unlocks: Array = Save.collect_new_unlocks()
 	Sfx.play("win")
 	Sfx.buzz(40)
@@ -383,8 +426,11 @@ func _show_win(stars: int, secs: int, info: Dictionary, unlocks: Array) -> void:
 	var cr := UI.hbox(12)
 	cr.add_child(UI.image(UI.tex("coin"), 64))
 	var mult: float = info["mult"]
-	cr.add_child(UI.label("+%d coins" % info["coins"] + ("   (streak x%.1f)" % mult if mult > 1.0 else ""), 44, UI.GOLD))
+	var coin_text := UI.label("+%d coins" % info["coins"] + ("   (streak x%.1f)" % mult if mult > 1.0 else ""), 44, UI.GOLD)
+	cr.add_child(coin_text)
 	lv.add_child(cr)
+	if info.get("first_win", false):
+		lv.add_child(UI.label("Includes +%d for your first win today" % Save.FIRST_WIN_BONUS, 30, UI.LILAC))
 	var ev: Dictionary = Save.event()
 	if float(ev["coins"]) > 1.0 or float(ev["xp"]) > 1.0:
 		lv.add_child(UI.label("%s event: %s" % [ev["name"], ev["text"]], 30, UI.LILAC))
@@ -426,6 +472,19 @@ func _show_win(stars: int, secs: int, info: Dictionary, unlocks: Array) -> void:
 		ur.add_child(UI.image(UI.dino_tex(d["id"]), 110))
 		ur.add_child(UI.label("New dino: %s!" % d["name"], 44, UI.GOLD, 8))
 		v.add_child(ur)
+	if Monetize.can_reward():   # opt-in: double this win's coins
+		var dbl := UI.button(("DOUBLE COINS  +%d" if not Monetize.needs_ad() else "WATCH AD: +%d COINS") % info["coins"], UI.GOLD.darkened(0.3), 44, UI.tex("coin"))
+		dbl.name = "DoubleBtn"
+		dbl.pressed.connect(func() -> void:
+			Monetize.reward(func() -> void:
+				Save.grant({"coins": int(info["coins"])})
+				if is_instance_valid(dbl):
+					dbl.disabled = true
+					dbl.text = "Doubled!"
+					coin_text.text = "+%d coins" % (2 * int(info["coins"]))
+				app._celebrate({"coins": int(info["coins"])})
+				_refresh_hud()))
+		v.add_child(dbl)
 	if mode == "level":
 		var next := UI.button("NEXT LEVEL", UI.GREEN, 56, UI.tex("l_play"))
 		next.custom_minimum_size.y = 160
@@ -503,13 +562,19 @@ func _fail() -> void:
 		row.add_child(UI.image(UI.tex("heart_empty"), 110))
 	v.add_child(row)
 	v.add_child(UI.wrap_label("The dinos wandered off. Give it another go!", 44, 760))
+	if not continued and Monetize.can_reward():
+		var free := UI.button("CONTINUE FREE" if not Monetize.needs_ad() else "WATCH AD: CONTINUE", UI.GREEN, 50)
+		free.name = "AdContinueBtn"
+		free.custom_minimum_size.y = 160
+		free.pressed.connect(func() -> void: Monetize.reward(_revive))
+		v.add_child(free)
 	if not continued and Save.geti("coins") >= Save.CONTINUE_PRICE:
 		var cont := UI.button("Continue  %d" % Save.CONTINUE_PRICE, UI.GOLD.darkened(0.3), 52, UI.tex("coin"))
 		cont.name = "ContinueBtn"
 		cont.custom_minimum_size.y = 160
 		cont.pressed.connect(_continue)
 		v.add_child(cont)
-	var retry := UI.button("TRY AGAIN", UI.GREEN, 56)
+	var retry := UI.button("TRY AGAIN", UI.GREEN if continued or not Monetize.can_reward() else UI.PURPLE, 56)
 	retry.custom_minimum_size.y = 160
 	retry.pressed.connect(func() -> void: app.go("game", args))
 	v.add_child(retry)
@@ -520,14 +585,18 @@ func _fail() -> void:
 
 ## Pay coins to get one heart back and keep the board as it is (once per attempt).
 func _continue() -> void:
-	if not Save.spend(Save.CONTINUE_PRICE):
+	if Save.spend(Save.CONTINUE_PRICE):
+		Sfx.play("coin")
+		_revive()
+
+func _revive() -> void:
+	if continued or finished:
 		return
 	continued = true
 	hearts = 1
 	playing = true
 	board.interactive = true
 	app.close_modal()
-	Sfx.play("coin")
 	if _buddy != null:
 		_buddy.cheer("One more try!")
 	_refresh_hud()
@@ -578,5 +647,5 @@ func on_back() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_save_progress()
-		if what == NOTIFICATION_APPLICATION_PAUSED and playing:
+		if what == NOTIFICATION_APPLICATION_PAUSED and playing and not Monetize.busy:
 			_pause()

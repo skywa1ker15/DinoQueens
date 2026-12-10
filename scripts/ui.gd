@@ -45,6 +45,9 @@ const BOARD_THEMES := [
 	{"id": "neon", "name": "Neon", "price": 250, "colors": ["a855f7", "3b82f6", "06e5ff", "00f5a0", "ff2d95", "ff5c33", "ffd60a", "e0e7ff", "aaff00"]},
 	{"id": "sunset", "name": "Sunset", "price": 300, "colors": ["6d28d9", "e11d48", "fb923c", "fde047", "f9a8d4", "38bdf8", "14b8a6", "f5f5f4", "a3e635"]},
 	{"id": "jungle", "name": "Jungle", "price": 300, "colors": ["15803d", "84cc16", "facc15", "f97316", "0ea5e9", "a16207", "f472b6", "ecfccb", "14b8a6"]},
+	# "pack" themes come only with the Theme Pack purchase
+	{"id": "royal", "name": "Royal", "price": 0, "pack": true, "colors": ["7c3aed", "facc15", "1d4ed8", "f59e0b", "be185d", "0f766e", "fde68a", "c4b5fd", "fb7185"]},
+	{"id": "galaxy", "name": "Galaxy", "price": 0, "pack": true, "colors": ["312e81", "7e22ce", "0ea5e9", "db2777", "4f46e5", "14b8a6", "f0abfc", "93c5fd", "fbbf24"]},
 ]
 
 ## Colours of a board theme (the selected one when `id` is empty).
